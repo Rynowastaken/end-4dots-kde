@@ -96,6 +96,21 @@ Item { // Notification item area
         }
     }
 
+    Loader { // Keeps a copy of the image
+        active: Boolean(root.notificationObject?.notification) && root.notificationObject.image != ""
+        visible: false
+        sourceComponent: Image {
+            width: 128
+            height: 128
+            source: root.notificationObject.image
+            sourceSize: Qt.size(width, height)
+            fillMode: Image.PreserveAspectCrop
+            cache: false
+            asynchronous: true
+            onStatusChanged: if (status === Image.Ready) Notifications.saveImage(root.notificationObject, this)
+        }
+    }
+
     NotificationAppIcon { // App icon
         id: notificationIcon
         opacity: (!onlyNotification && notificationObject.image != "" && expanded) ? 1 : 0

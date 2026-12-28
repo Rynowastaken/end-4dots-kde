@@ -20,6 +20,17 @@ MaterialShape { // App icon
     property real appIconSize: implicitSize * appIconScale
     property real smallAppIconSize: implicitSize * smallAppIconScale
 
+    // Images sent with a notification are gone after a restart, use the app icon then
+    property bool imageFailed: false
+    readonly property bool showImage: image != "" && !imageFailed
+    onImageChanged: imageFailed = false
+
+    function iconSource(icon) { // Apps may send a path instead of an icon name
+        if (icon.startsWith("file://")) return icon;
+        if (icon.startsWith("/")) return `file://${icon}`;
+        return Quickshell.iconPath(icon, "image-missing");
+    }
+
     implicitSize: 38 * scale
     property list<var> urgentShapes: [
         MaterialShape.Shape.VerySunny,
@@ -30,7 +41,7 @@ MaterialShape { // App icon
     color: isUrgent ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
     Loader {
         id: materialSymbolLoader
-        active: root.appIcon == "" && root.image == ""
+        active: root.appIcon == "" && !root.showImage
         anchors.fill: parent
         sourceComponent: MaterialSymbol {
             text: {
@@ -48,18 +59,18 @@ MaterialShape { // App icon
     }
     Loader {
         id: appIconLoader
-        active: root.image == "" && root.appIcon != ""
+        active: !root.showImage && root.appIcon != ""
         anchors.centerIn: parent
         sourceComponent: IconImage {
             id: appIconImage
             implicitSize: root.appIconSize
             asynchronous: true
-            source: Quickshell.iconPath(root.appIcon, "image-missing")
+            source: root.iconSource(root.appIcon)
         }
     }
     Loader {
         id: notifImageLoader
-        active: root.image != ""
+        active: root.showImage
         anchors.fill: parent
         sourceComponent: Item {
             anchors.fill: parent
@@ -73,6 +84,7 @@ MaterialShape { // App icon
                 cache: false
                 antialiasing: true
                 asynchronous: true
+                onStatusChanged: if (status === Image.Error) Qt.callLater(() => root.imageFailed = true)
 
                 layer.enabled: true
                 layer.effect: OpacityMask {
@@ -91,7 +103,7 @@ MaterialShape { // App icon
                 sourceComponent: IconImage {
                     implicitSize: root.smallAppIconSize
                     asynchronous: true
-                    source: Quickshell.iconPath(root.appIcon, "image-missing")
+                    source: root.iconSource(root.appIcon)
                 }
             }
         }

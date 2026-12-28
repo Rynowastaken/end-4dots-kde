@@ -33,6 +33,7 @@ Singleton {
         property string captureFile: "" // Screenshot to open on click, see captureFileFor()
         property string body: notification?.body ?? ""
         property string image: notification?.image ?? ""
+        property string savedImage: "" // Copy on disk, see saveImage()
         property string summary: notification?.summary ?? ""
         property double time
         property string urgency: notification?.urgency.toString() ?? "normal"
@@ -54,7 +55,7 @@ Singleton {
             "desktopEntry": notif.desktopEntry,
             "captureFile": notif.captureFile,
             "body": notif.body,
-            "image": notif.image,
+            "image": notif.savedImage || notif.image,
             "summary": notif.summary,
             "time": notif.time,
             "urgency": notif.urgency,
@@ -200,6 +201,7 @@ Singleton {
         const index = root.list.findIndex((notif) => notif.notificationId === id);
         const notifServerIndex = notifServer.trackedNotifications.values.findIndex((notif) => notif.id + root.idOffset === id);
         if (index !== -1) {
+            root.deleteSavedImages([root.list[index]]);
             root.list.splice(index, 1);
             notifFileView.setText(stringifyList(root.list));
             triggerListChange()
@@ -211,6 +213,7 @@ Singleton {
     }
 
     function discardAllNotifications() {
+        root.deleteSavedImages(root.list);
         root.list = []
         triggerListChange()
         notifFileView.setText(stringifyList(root.list));
@@ -277,6 +280,27 @@ Singleton {
         property var appIds: []
         interval: 300
         onTriggered: root.raiseAppWindow(appIds)
+    }
+
+    readonly property string imageDir: FileUtils.trimFileProtocol(`${Directories.cache}/notifications/images`)
+
+    /**
+     * Images sent with a notification (e.g. Discord avatars) only live as long as the shell.
+     * Keep a copy, so they're still there after a restart. `item` is an Image showing it.
+     */
+    function saveImage(notif, item) {
+        const file = `${root.imageDir}/${Math.round(notif.time)}-${notif.notificationId}.png`;
+        item.grabToImage((result) => {
+            if (!root.list.includes(notif) || !result.saveToFile(file)) return; // Discarded meanwhile
+            notif.savedImage = `file://${file}`;
+            notifFileView.setText(stringifyList(root.list));
+        });
+    }
+
+    function deleteSavedImages(notifs) {
+        const files = notifs.map((notif) => FileUtils.trimFileProtocol(notif.savedImage || notif.image))
+            .filter((path) => path.startsWith(`${root.imageDir}/`));
+        if (files.length > 0) Quickshell.execDetached(["rm", "-f", "--", ...files]);
     }
 
     readonly property string captureDir: FileUtils.trimFileProtocol(`${Directories.cache}/notifications/captures`)
@@ -372,6 +396,7 @@ Singleton {
     }
 
     Component.onCompleted: {
+        Quickshell.execDetached(["mkdir", "-p", root.imageDir]);
         refresh()
     }
 

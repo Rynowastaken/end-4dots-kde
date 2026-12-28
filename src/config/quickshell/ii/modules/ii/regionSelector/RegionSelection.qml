@@ -242,7 +242,10 @@ PanelWindow {
             root.preparationDone = root.useSharedScreenshot || !screenshotProc.running;
         }
     }
+    // On KDE the screen can't be captured live, so the shared screenshot is shown as the frozen screen.
+    // Wait for it to load, so the selection never appears over the moving screen.
     property bool preparationDone: root.useSharedScreenshot && !checkRecordingProc.running
+        && (frozenScreen.status === Image.Ready || frozenScreen.status === Image.Error)
 
     function _applyPreparationDone() {
         if (!root.preparationDone) return;
@@ -388,8 +391,27 @@ PanelWindow {
     ScreencopyView { // For freezing
         anchors.fill: parent
         live: false
-        captureSource: root.screen
+        captureSource: root.useSharedScreenshot ? null : root.screen
         visible: root.phase === RegionSelection.Phase.Select
+
+        Item { // KDE: this monitor's part of the full desktop screenshot
+            anchors.fill: parent
+            clip: true
+            visible: root.useSharedScreenshot
+
+            Image {
+                id: frozenScreen
+                readonly property var desktopBounds: HyprlandData.getDesktopBounds()
+                x: desktopBounds.minX - root.monitorOffsetX
+                y: desktopBounds.minY - root.monitorOffsetY
+                width: desktopBounds.width
+                height: desktopBounds.height
+                source: root.useSharedScreenshot && root.sharedScreenshotPath !== "" ? `file://${root.sharedScreenshotPath}` : ""
+                fillMode: Image.Stretch
+                cache: false
+                asynchronous: true
+            }
+        }
 
         focus: root.visible
         Keys.onPressed: (event) => { // Esc to close

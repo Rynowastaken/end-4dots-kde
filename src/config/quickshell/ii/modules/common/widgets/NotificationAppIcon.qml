@@ -29,6 +29,10 @@ MaterialShape { // App icon
         if (!icon) return "";
         if (icon.startsWith("file://")) return icon;
         if (icon.startsWith("/")) return `file://${icon}`;
+        // Names of apps get the icon from their launcher, same as in the dock and app menu
+        const appCount = DesktopEntries.applications.values.length; // Reevaluate once apps are loaded
+        const launcherIcon = appCount > 0 ? DesktopEntries.heuristicLookup(icon)?.icon : "";
+        if (launcherIcon && Quickshell.iconPath(launcherIcon, true) !== "") return Quickshell.iconPath(launcherIcon);
         return Quickshell.iconPath(icon, "image-missing");
     }
 

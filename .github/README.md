@@ -1,23 +1,57 @@
-> [!IMPORTANT]
-> This is a personal fork of [ladybug-me/end-4dots-kde](https://github.com/ladybug-me/end-4dots-kde), which ports [end-4's dots-hyprland](https://github.com/end-4/dots-hyprland) to KDE Plasma. All credit for the base goes to them.
+<div align="center">
 
-## What this fork changes
+# illogical-impulse on KDE Plasma
 
-- **Vertical bar**: adjustable width (26–60px), and can sit on the opposite side on chosen displays
-- **Floating look**: maximized windows keep an even gap and rounded corners, using [KDE-Rounded-Corners](https://github.com/matinlotfali/KDE-Rounded-Corners), rebuilt automatically when KWin updates
-- **App menu**: redesigned, and opened by tapping Super (hold Super for workspace numbers, Super+scroll to switch workspace)
-- **Overview**: live window previews at their real positions, and dragging windows between workspaces
-- **Region screenshots**: the screen freezes when you press the shortcut, and you select from that picture
-- **Notifications**: profile pictures (such as Discord's) survive a restart, and missing app icons are fixed
-- **Dock and lock screen**: various KDE fixes and additions
-- **Blur** behind the vertical bar and app menu
-- **Installer**: fixes for the empty `qs-kwin-bridge.service` and the hardcoded home folder in `ydotoold.service`
+**A slim, floating, Material You desktop for Plasma 6, built with Quickshell**
+
+![KDE Plasma 6](https://img.shields.io/badge/Plasma_6-Wayland-cabeff?style=for-the-badge&logo=kdeplasma&logoColor=cabeff&labelColor=1c1b20) ![Arch Linux](https://img.shields.io/badge/Arch-based-cabeff?style=for-the-badge&logo=archlinux&logoColor=cabeff&labelColor=1c1b20) ![Quickshell](https://img.shields.io/badge/Made_with-Quickshell-cabeff?style=for-the-badge&labelColor=1c1b20) [![License: GPLv3](https://img.shields.io/badge/License-GPLv3-cabeff?style=for-the-badge&labelColor=1c1b20)](../LICENSE)
+
+[Screenshots](#screenshots) · [Features](#features) · [Install](#install) · [Shortcuts](#shortcuts) · [Credits](#credits)
+
+<img src="assets/screenshots/desktop.webp" alt="Desktop with a slim floating bar on the right, a terminal and a file manager" width="100%">
+
+</div>
+
+> [!NOTE]
+> A personal fork of [ladybug-me/end-4dots-kde](https://github.com/ladybug-me/end-4dots-kde), which ports [end-4's dots-hyprland](https://github.com/end-4/dots-hyprland) to KDE Plasma. All credit for the base goes to them.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/screenshots/app-menu.webp" alt="App menu above the dock"><p align="center"><b>App menu</b><br>Tap Super to open it</p></td>
+    <td width="50%"><img src="assets/screenshots/overview.webp" alt="Overview with window previews on each workspace"><p align="center"><b>Overview</b><br>Live previews, drag windows between workspaces</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/screenshots/sidebar.webp" alt="Right sidebar with quick settings, notifications and a calendar"><p align="center"><b>Sidebar</b><br>Quick settings, notifications and calendar</p></td>
+    <td width="50%"><img src="assets/screenshots/left-bar.webp" alt="Maximized editor with rounded corners beside a bar on the left"><p align="center"><b>Second display</b><br>Bar on the other side, maximized windows still float</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/screenshots/region-select.webp" alt="Region screenshot with window outlines"><p align="center"><b>Region screenshot</b><br>The screen freezes while you select</p></td>
+    <td width="50%"><img src="assets/screenshots/settings.webp" alt="Settings window with wallpaper, color and bar options"><p align="center"><b>Settings</b><br>Colors follow your wallpaper</p></td>
+  </tr>
+</table>
+
+## Features
+
+What this fork adds or changes:
+
+| Feature | What it does |
+| :-- | :-- |
+| **Slim vertical bar** | Adjustable from 26 to 60px, and can sit on the opposite side on displays you choose |
+| **Floating windows** | Maximized windows keep an even gap and rounded corners, rebuilt automatically when KWin updates |
+| **App menu** | Redesigned with categories, search and favorites, and opened by tapping Super |
+| **Overview** | Live window previews at their real positions, and dragging between workspaces |
+| **Region screenshots** | Captured when you press the shortcut, so nothing moves while you select |
+| **Notifications** | Profile pictures survive a restart, and missing app icons are fixed |
+| **Blur** | Behind the vertical bar and app menu |
+| **Fixes** | Dock, lock screen, and two broken service files in the installer |
 
 Most of these can be changed in the shell's settings (the gear in the right sidebar).
 
-## Install this fork
+## Install
 
-On Arch-based distros with Plasma 6 on Wayland:
+You need an Arch-based distro with Plasma 6 on Wayland.
 
 ```bash
 git clone https://github.com/Rynowastaken/end-4dots-kde ~/end-4dots-kde
@@ -27,17 +61,52 @@ git clone https://github.com/Rynowastaken/end-4dots-kde ~/end-4dots-kde
 bash ~/end-4dots-kde/setup.sh
 ```
 
-Things to know first:
+> [!WARNING]
+> The installer updates your whole system and replaces the configs it ships, such as `~/.config/quickshell`, `kitty` and `fish`. The old ones are copied to `backups/` in this folder. The steps that need root have not been tested on a fresh machine yet, so try it in a VM first.
 
-- It updates the whole system, and replaces the configs it ships (such as `~/.config/quickshell`, `kitty` and `fish`). The old ones are copied to `backups/` in this folder.
-- Keep the folder: the default wallpaper is loaded from it.
-- `bar.oppositeSideScreens` in `~/.config/illogical-impulse/config.json` is set to `HDMI-A-1`. Change it under Settings → Bar if your display has another name.
-- The dock pins Dolphin, Helium, Lutris and Discord. These apps are not installed for you.
-- Fedora is supported by the original, but this fork's extras are only tested on CachyOS, and rounded corners are skipped there.
+<details>
+<summary><b>Good to know</b></summary>
 
-The original README follows.
+- Keep the folder after installing: the default wallpaper is loaded from it.
+- The bar moves to the opposite side on a display named `HDMI-A-1`. If yours has another name, change it in the settings under **Bar**.
+- The dock pins Dolphin, Helium, Lutris and Discord, but these apps are not installed for you.
+- Fedora is supported by the original project. This fork's extras are only tested on CachyOS, and rounded corners are skipped on Fedora.
+
+</details>
+
+## Shortcuts
+
+| Keys | Action |
+| :-- | :-- |
+| <kbd>Super</kbd> | App menu (hold it to show workspace numbers) |
+| <kbd>Super</kbd> + <kbd>Tab</kbd> | Overview |
+| <kbd>Super</kbd> + <kbd>1</kbd> to <kbd>0</kbd>, or scroll | Switch workspace |
+| <kbd>Super</kbd> + <kbd>Enter</kbd> | Terminal |
+| <kbd>Super</kbd> + <kbd>E</kbd> | Files |
+| <kbd>Super</kbd> + <kbd>D</kbd> | Maximize window |
+| <kbd>Super</kbd> + <kbd>Q</kbd> | Close window |
+| <kbd>Super</kbd> + <kbd>N</kbd> | Right sidebar |
+| <kbd>Super</kbd> + <kbd>V</kbd> | Clipboard history |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> | Region screenshot |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd> | Copy text from the screen |
+| <kbd>Super</kbd> + <kbd>L</kbd> | Lock |
+| <kbd>Ctrl</kbd> + <kbd>Super</kbd> + <kbd>T</kbd> | Change wallpaper and colors |
+| <kbd>Super</kbd> + <kbd>/</kbd> | Show all shortcuts |
+
+## Credits
+
+- [end-4](https://github.com/end-4/dots-hyprland) for illogical-impulse, the original design and shell
+- [ladybug-me](https://github.com/ladybug-me/end-4dots-kde) for the KDE Plasma port this fork is based on
+- [KDE-Rounded-Corners](https://github.com/matinlotfali/KDE-Rounded-Corners) by matinlotfali
+- [Quickshell](https://quickshell.outfoxxed.me/) and [Matugen](https://github.com/InioX/matugen)
+- Wallpaper in the screenshots: "Next" by Krystian Zajdel, from KDE Plasma ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The screenshots are shared under the same license.
+
+Licensed under [GPLv3](../LICENSE), like the original projects.
 
 ---
+
+<details>
+<summary><b>Original README from ladybug-me/end-4dots-kde</b></summary>
 
 <div align="center">
     <h1>【 end_4's dotfiles — KDE Plasma Port 】</h1>
@@ -444,3 +513,5 @@ This project is licensed under the **GNU General Public License v3.0** — the s
 - You are free to use, modify, and distribute this project
 - Any derivative work must also be licensed under GPLv3
 - See [LICENSE](https://github.com/ladybug-me/end-4dotsKDE/blob/main/LICENSE) for the full text
+
+</details>

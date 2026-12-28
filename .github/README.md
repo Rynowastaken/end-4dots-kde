@@ -20,7 +20,7 @@ Most of these can be changed in the shell's settings (the gear in the right side
 On Arch-based distros with Plasma 6 on Wayland:
 
 ```bash
-git clone -b my-setup https://github.com/Rynowastaken/end-4dots-kde ~/end-4dots-kde
+git clone https://github.com/Rynowastaken/end-4dots-kde ~/end-4dots-kde
 ```
 
 ```bash

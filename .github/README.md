@@ -1,3 +1,42 @@
+> [!IMPORTANT]
+> This is a personal fork of [ladybug-me/end-4dots-kde](https://github.com/ladybug-me/end-4dots-kde), which ports [end-4's dots-hyprland](https://github.com/end-4/dots-hyprland) to KDE Plasma. All credit for the base goes to them.
+
+## What this fork changes
+
+- **Vertical bar**: adjustable width (26–60px), and can sit on the opposite side on chosen displays
+- **Floating look**: maximized windows keep an even gap and rounded corners, using [KDE-Rounded-Corners](https://github.com/matinlotfali/KDE-Rounded-Corners), rebuilt automatically when KWin updates
+- **App menu**: redesigned, and opened by tapping Super (hold Super for workspace numbers, Super+scroll to switch workspace)
+- **Overview**: live window previews at their real positions, and dragging windows between workspaces
+- **Dock, lock screen, notifications, screenshots**: various KDE fixes and additions
+- **Blur** behind the vertical bar and app menu
+- **Installer**: fixes for the empty `qs-kwin-bridge.service` and the hardcoded home folder in `ydotoold.service`
+
+Most of these can be changed in the shell's settings (Super+I).
+
+## Install this fork
+
+On Arch-based distros with Plasma 6 on Wayland:
+
+```bash
+git clone -b my-setup https://github.com/Rynowastaken/end-4dots-kde ~/end-4dots-kde
+```
+
+```bash
+bash ~/end-4dots-kde/setup.sh
+```
+
+Things to know first:
+
+- It updates the whole system, and replaces the configs it ships (such as `~/.config/quickshell`, `kitty` and `fish`). The old ones are copied to `backups/` in this folder.
+- Keep the folder: the default wallpaper is loaded from it.
+- `bar.oppositeSideScreens` in `~/.config/illogical-impulse/config.json` is set to `HDMI-A-1`. Change it under Settings → Bar if your display has another name.
+- The dock pins Dolphin, Helium, Lutris and Discord. These apps are not installed for you.
+- Fedora is supported by the original, but this fork's extras are only tested on CachyOS, and rounded corners are skipped there.
+
+The original README follows.
+
+---
+
 <div align="center">
     <h1>【 end_4's dotfiles — KDE Plasma Port 】</h1>
     <h3>A KDE adaptation of the illogical-impulse aesthetic</h3>

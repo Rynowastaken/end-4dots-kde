@@ -4,7 +4,7 @@
 
 **A slim, floating, Material You desktop for Plasma 6, built with Quickshell**
 
-![KDE Plasma 6](https://img.shields.io/badge/Plasma_6-Wayland-cabeff?style=for-the-badge&logo=kdeplasma&logoColor=cabeff&labelColor=1c1b20) ![Arch Linux](https://img.shields.io/badge/Arch-based-cabeff?style=for-the-badge&logo=archlinux&logoColor=cabeff&labelColor=1c1b20) ![Quickshell](https://img.shields.io/badge/Made_with-Quickshell-cabeff?style=for-the-badge&labelColor=1c1b20) [![License: GPLv3](https://img.shields.io/badge/License-GPLv3-cabeff?style=for-the-badge&labelColor=1c1b20)](../LICENSE)
+![KDE Plasma 6](https://img.shields.io/badge/Plasma_6-Wayland-fbb971?style=for-the-badge&logo=kdeplasma&logoColor=fbb971&labelColor=241f19) ![Arch Linux](https://img.shields.io/badge/Arch-based-fbb971?style=for-the-badge&logo=archlinux&logoColor=fbb971&labelColor=241f19) ![Quickshell](https://img.shields.io/badge/Made_with-Quickshell-fbb971?style=for-the-badge&labelColor=241f19) [![License: GPLv3](https://img.shields.io/badge/License-GPLv3-fbb971?style=for-the-badge&labelColor=241f19)](../LICENSE)
 
 [Screenshots](#screenshots) · [Features](#features) · [Install](#install) · [Shortcuts](#shortcuts) · [Credits](#credits)
 
@@ -24,7 +24,7 @@
   </tr>
   <tr>
     <td width="50%"><img src="assets/screenshots/sidebar.webp" alt="Right sidebar with quick settings, notifications and a calendar"><p align="center"><b>Sidebar</b><br>Quick settings, notifications and calendar</p></td>
-    <td width="50%"><img src="assets/screenshots/left-bar.webp" alt="Maximized editor with rounded corners beside a bar on the left"><p align="center"><b>Second display</b><br>Bar on the other side, maximized windows still float</p></td>
+    <td width="50%"><img src="assets/screenshots/left-bar.webp" alt="Maximized, see-through terminal with rounded corners beside a bar on the left"><p align="center"><b>Second display</b><br>Bar on the other side, maximized windows still float</p></td>
   </tr>
   <tr>
     <td width="50%"><img src="assets/screenshots/region-select.webp" alt="Region screenshot with window outlines"><p align="center"><b>Region screenshot</b><br>The screen freezes while you select</p></td>
@@ -99,7 +99,7 @@ bash ~/end-4dots-kde/setup.sh
 - [ladybug-me](https://github.com/ladybug-me/end-4dots-kde) for the KDE Plasma port this fork is based on
 - [KDE-Rounded-Corners](https://github.com/matinlotfali/KDE-Rounded-Corners) by matinlotfali
 - [Quickshell](https://quickshell.outfoxxed.me/) and [Matugen](https://github.com/InioX/matugen)
-- Wallpaper in the screenshots: "Next" by Krystian Zajdel, from KDE Plasma ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The screenshots are shared under the same license.
+- Wallpaper in the screenshots: artwork from the game *Silver Palace*. It belongs to its owners, is not covered by this repository's license, and is not installed with these dots.
 
 Licensed under [GPLv3](../LICENSE), like the original projects.
 

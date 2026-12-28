@@ -26,6 +26,7 @@ MaterialShape { // App icon
     onImageChanged: imageFailed = false
 
     function iconSource(icon) { // Apps may send a path instead of an icon name
+        if (!icon) return "";
         if (icon.startsWith("file://")) return icon;
         if (icon.startsWith("/")) return `file://${icon}`;
         return Quickshell.iconPath(icon, "image-missing");

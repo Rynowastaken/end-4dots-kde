@@ -7,11 +7,13 @@
 - **Floating look**: maximized windows keep an even gap and rounded corners, using [KDE-Rounded-Corners](https://github.com/matinlotfali/KDE-Rounded-Corners), rebuilt automatically when KWin updates
 - **App menu**: redesigned, and opened by tapping Super (hold Super for workspace numbers, Super+scroll to switch workspace)
 - **Overview**: live window previews at their real positions, and dragging windows between workspaces
-- **Dock, lock screen, notifications, screenshots**: various KDE fixes and additions
+- **Region screenshots**: the screen freezes when you press the shortcut, and you select from that picture
+- **Notifications**: profile pictures (such as Discord's) survive a restart, and missing app icons are fixed
+- **Dock and lock screen**: various KDE fixes and additions
 - **Blur** behind the vertical bar and app menu
 - **Installer**: fixes for the empty `qs-kwin-bridge.service` and the hardcoded home folder in `ydotoold.service`
 
-Most of these can be changed in the shell's settings (Super+I).
+Most of these can be changed in the shell's settings (the gear in the right sidebar).
 
 ## Install this fork
 

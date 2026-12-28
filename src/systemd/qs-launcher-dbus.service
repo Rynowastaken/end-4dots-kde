@@ -1,0 +1,21 @@
+[Unit]
+Description=Quickshell ii Meta Launcher & Global Super+Scroll Daemon (KDE Wayland)
+PartOf=graphical-session.target
+After=graphical-session.target plasma-kwin_wayland.service plasma-plasmashell.service
+Wants=plasma-plasmashell.service
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/qs-launcher-dbus.py
+Restart=on-failure
+RestartSec=2
+Environment=PYTHONUNBUFFERED=1
+# Optional overrides:
+# Environment=QS_PLASMASHELL_GRACE_SEC=15
+# Environment=QS_PLASMASHELL_FALLBACK=auto
+# Environment=QS_SUPER_SCROLL_WRAP=1
+# Environment=QS_SUPER_SCROLL_COOLDOWN=0.14
+# Environment=QS_SUPER_SCROLL_INVERT=0
+
+[Install]
+WantedBy=graphical-session.target

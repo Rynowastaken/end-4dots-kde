@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+USER_NAME="@USER@"
+USER_UID="$(id -u "$USER_NAME")"
+RUNTIME_DIR="/run/user/$USER_UID"
+BUS="unix:path=$RUNTIME_DIR/bus"
+exec sudo -u "$USER_NAME" env \
+  XDG_RUNTIME_DIR="$RUNTIME_DIR" \
+  DBUS_SESSION_BUS_ADDRESS="$BUS" \
+  systemd-run --user --collect --no-block --quiet \
+  --setenv=PATH="@HOME@/.local/bin:/usr/local/bin:/usr/bin:/bin" \
+  -- "$@"

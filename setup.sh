@@ -290,6 +290,15 @@ echo -e "${CYAN}━━━━━━━━━━━━━━━━━━━━━�
 run_step "System tweaks" "$SCRIPTS_DIR/10-system-tweaks.sh"
 
 # ══════════════════════════════════════════════════════════════
+#  STEP 8.6 — This fork's extras (Super key, shortcuts, rounded corners)
+# ══════════════════════════════════════════════════════════════
+echo
+echo -e "${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RST}"
+echo -e "${CYAN}  Step 8.6/9 — Fork Extras${RST}"
+echo -e "${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RST}"
+run_step "Fork extras" "$SCRIPTS_DIR/11-fork-extras.sh"
+
+# ══════════════════════════════════════════════════════════════
 #  CLEANUP CACHE
 # ══════════════════════════════════════════════════════════════
 if [[ "${REMOVE_CACHE:-}" == "true" ]]; then

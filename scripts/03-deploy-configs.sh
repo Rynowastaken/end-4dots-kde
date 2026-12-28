@@ -106,7 +106,9 @@ if [[ -d "$SRC_DIR/bin" ]]; then
     cp "$SRC_DIR/bin/"* "$HOME/.local/bin/" 2>/dev/null || true
     chmod +x "$HOME/.local/bin/hyprctl" \
               "$HOME/.local/bin/kcolorpicker" \
-              "$HOME/.local/bin/qs-kwin-bridge.py" 2>/dev/null || true
+              "$HOME/.local/bin/qs-kwin-bridge.py" \
+              "$HOME/.local/bin/qs-launcher-dbus.py" \
+              "$HOME/.local/bin/qs-restart.sh" 2>/dev/null || true
 fi
 
 # .desktop files
@@ -114,6 +116,9 @@ if [[ -d "$SRC_DIR/keyboardshortcuts/applications" ]]; then
     cp "$SRC_DIR/keyboardshortcuts/applications/"*.desktop \
        "$HOME/.local/share/applications/" 2>/dev/null || true
 fi
+
+# Super key and Super+scroll helper
+cp "$SRC_DIR/systemd/qs-launcher-dbus.service" "$HOME/.config/systemd/user/"
 
 # systemd user service
 if [[ -f "$SRC_DIR/systemd/qs-kwin-bridge.service" ]] && \

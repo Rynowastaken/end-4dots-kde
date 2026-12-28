@@ -1,0 +1,12 @@
+[Unit]
+Description=Quickshell KWin 6 Window Bridge
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/bin/qs-kwin-bridge.py
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

@@ -1,8 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 
 ContentPage {
     forceWidth: true
@@ -136,6 +138,51 @@ ContentPage {
                             value: true
                         }
                     ]
+                }
+            }
+        }
+
+        ConfigSpinBox {
+            enabled: Config.options.bar.vertical
+            icon: "width"
+            text: Translation.tr("Bar width when on the left or right (px)")
+            value: Config.options.bar.verticalWidth
+            from: 26
+            to: 60
+            stepSize: 2
+            onValueChanged: {
+                Config.options.bar.verticalWidth = value;
+            }
+        }
+
+        ConfigSwitch {
+            enabled: Config.options.bar.vertical && Config.options.bar.cornerStyle === 1
+            buttonIcon: "padding"
+            text: Translation.tr("Gap around maximized windows (Float style, left or right)")
+            checked: Config.options.bar.floatWindowGap
+            onCheckedChanged: {
+                Config.options.bar.floatWindowGap = checked;
+            }
+        }
+
+        ContentSubsection {
+            visible: Quickshell.screens.length > 1
+            title: Translation.tr("Put the bar on the opposite side on these displays")
+
+            Repeater {
+                model: Quickshell.screens
+
+                ConfigSwitch {
+                    required property var modelData
+                    buttonIcon: "monitor"
+                    text: modelData.name
+                    checked: Config.options.bar.oppositeSideScreens.includes(modelData.name)
+                    onCheckedChanged: {
+                        const others = Array.from(Config.options.bar.oppositeSideScreens).filter(name => name !== modelData.name);
+                        const wasOn = others.length !== Config.options.bar.oppositeSideScreens.length;
+                        if (checked !== wasOn)
+                            Config.options.bar.oppositeSideScreens = checked ? [...others, modelData.name] : others;
+                    }
                 }
             }
         }
@@ -290,8 +337,22 @@ ContentPage {
             to: 30
             stepSize: 1
             onValueChanged: {
+                if (value === Config.options.bar.workspaces.shown)
+                    return; // Just the page loading, not a change
                 Config.options.bar.workspaces.shown = value;
-                Quickshell.execDetached(["bash", "-c", `kwriteconfig6 --file kwinrc --group Desktops --key Number ${value} && qdbus6 org.kde.KWin /KWin reconfigure`]);
+                desktopCountTimer.restart();
+            }
+
+            // Match the number of KDE desktops. Wait for typing to finish first,
+            // since removing desktops moves the windows on them.
+            Timer {
+                id: desktopCountTimer
+                interval: 800
+                onTriggered: Quickshell.execDetached([`${FileUtils.trimFileProtocol(Directories.scriptPath)}/kde/set-desktop-count.sh`, `${Config.options.bar.workspaces.shown}`])
+                Component.onDestruction: {
+                    if (running)
+                        triggered();
+                }
             }
         }
 

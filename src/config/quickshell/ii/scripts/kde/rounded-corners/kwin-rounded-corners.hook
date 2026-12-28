@@ -1,0 +1,9 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = kwin
+
+[Action]
+Description = Rebuilding KDE-Rounded-Corners for the new KWin...
+When = PostTransaction
+Exec = /usr/local/lib/kwin-rounded-corners/rebuild.sh

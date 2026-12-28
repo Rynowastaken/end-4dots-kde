@@ -68,6 +68,7 @@ Singleton {
             }
 
             property JsonObject sidebar: JsonObject {
+                property bool quickSlidersCollapsed: false
                 property JsonObject bottomGroup: JsonObject {
                     property bool collapsed: false
                     property int tab: 0

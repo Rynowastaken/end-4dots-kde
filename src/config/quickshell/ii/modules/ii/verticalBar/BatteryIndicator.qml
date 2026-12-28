@@ -21,14 +21,14 @@ MouseArea {
         id: batteryProgress
         anchors.centerIn: parent
         vertical: true
-        valueBarWidth: 20
-        valueBarHeight: 36
+        valueBarWidth: 20 * Appearance.sizes.verticalBarContentScale
+        valueBarHeight: 36 * Appearance.sizes.verticalBarContentScale
         value: percentage
         // value: 1
         highlightColor: (isLow && !isCharging) ? Appearance.m3colors.m3error : Appearance.colors.colOnSecondaryContainer
 
         font {
-            pixelSize: 13
+            pixelSize: Math.round(13 * Appearance.sizes.verticalBarContentScale)
             weight: Font.DemiBold
         }
 
@@ -54,7 +54,7 @@ MouseArea {
                             return Icons.getBatteryIcon(Battery.percentage * 100);
                         }
                     }
-                    iconSize: Appearance.font.pixelSize.normal
+                    iconSize: Math.round(Appearance.font.pixelSize.normal * Appearance.sizes.verticalBarContentScale)
                     animateChange: true
                 }
                 StyledText {

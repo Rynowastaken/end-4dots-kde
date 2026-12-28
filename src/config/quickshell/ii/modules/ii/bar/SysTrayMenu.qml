@@ -7,40 +7,52 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Wayland
 
-PopupWindow {
+PanelWindow {
     id: root
-    required property QsMenuHandle trayItemMenuHandle
+    property var trayItemMenuHandle: null
     property string trayItemId: ""
     property real popupBackgroundMargin: 0
+    property bool _closing: false
+    property var anchorScreen: null
+    property real menuX: 0
+    property real menuY: 0
 
     signal menuClosed
     signal menuOpened(qsWindow: var) // Correct type is QsWindow, but QML does not like that
 
+    screen: root.anchorScreen
+    visible: false
+    exclusionMode: ExclusionMode.Ignore
+    exclusiveZone: 0
+    WlrLayershell.namespace: "quickshell:tray-menu"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    anchors {
+        top: true
+        left: true
+    }
+    margins {
+        left: Math.round(root.menuX)
+        top: Math.round(root.menuY)
+    }
+
     color: "transparent"
     property real padding: Appearance.sizes.elevationMargin
 
-    implicitHeight: {
-        let result = 0;
-        for (let child of stackView.children) {
-            result = Math.max(child.implicitHeight, result);
-        }
-        return result + popupBackground.padding * 2 + root.padding * 2;
-    }
-    implicitWidth: {
-        let result = 0;
-        for (let child of stackView.children) {
-            result = Math.max(child.implicitWidth, result);
-        }
-        return result + popupBackground.padding * 2 + root.padding * 2;
-    }
+    implicitHeight: Math.max(1, (stackView.currentItem?.implicitHeight ?? 0) + popupBackground.padding * 2 + root.padding * 2)
+    implicitWidth: Math.max(1, (stackView.currentItem?.implicitWidth ?? 0) + popupBackground.padding * 2 + root.padding * 2)
 
     function open() {
+        root._closing = false;
         root.visible = true;
         root.menuOpened(root);
     }
 
     function close() {
+        if (root._closing) return;
+        root._closing = true;
         root.visible = false;
         while (stackView.depth > 1)
             stackView.pop();
@@ -67,8 +79,8 @@ PopupWindow {
                 left: parent.left
                 right: parent.right
                 verticalCenter: Config.options.bar.vertical ? parent.verticalCenter : undefined
-                top: Config.options.bar.vertical ? undefined : Config.options.bar.bottom ? undefined : parent.top
-                bottom: Config.options.bar.vertical ? undefined : Config.options.bar.bottom ? parent.bottom : undefined
+                top: Config.options.bar.vertical ? undefined : Config.barAtBottom(root.anchorScreen) ? undefined : parent.top
+                bottom: Config.options.bar.vertical ? undefined : Config.barAtBottom(root.anchorScreen) ? parent.bottom : undefined
                 margins: root.padding
             }
 
@@ -104,8 +116,8 @@ PopupWindow {
                 popEnter: NoAnim {}
                 popExit: NoAnim {}
 
-                implicitWidth: currentItem.implicitWidth
-                implicitHeight: currentItem.implicitHeight
+                implicitWidth: currentItem?.implicitWidth ?? 0
+                implicitHeight: currentItem?.implicitHeight ?? 0
 
                 initialItem: SubMenu {
                     handle: root.trayItemMenuHandle
@@ -122,7 +134,7 @@ PopupWindow {
 
     component SubMenu: ColumnLayout {
         id: submenu
-        required property QsMenuHandle handle
+        property var handle: null
         property bool isSubMenu: false
         property bool shown: false
         opacity: shown ? 1 : 0
@@ -187,7 +199,10 @@ PopupWindow {
             Layout.fillWidth: true
 
             visible: root.trayItemId !== undefined && root.trayItemId.length > 0 && stackView.depth === 1
-            releaseAction: () => TrayService.togglePin(root.trayItemId);
+            releaseAction: () => {
+                TrayService.togglePin(root.trayItemId);
+                root.close();
+            }
 
             contentItem: RowLayout {
                 anchors {
@@ -212,6 +227,7 @@ PopupWindow {
         }
 
         Rectangle {
+            visible: pinEntry.visible && menuEntriesRepeater.count > 0
             Layout.fillWidth: true
             implicitHeight: 1
             color: Appearance.colors.colSubtext
@@ -222,20 +238,22 @@ PopupWindow {
         Repeater {
             id: menuEntriesRepeater
             property bool iconColumnNeeded: {
-                for (let i = 0; i < menuOpener.children.values.length; i++) {
-                    if (menuOpener.children.values[i].icon.length > 0)
+                const vals = menuOpener.children?.values ?? [];
+                for (let i = 0; i < vals.length; i++) {
+                    if (vals[i].icon.length > 0)
                         return true;
                 }
                 return false;
             }
             property bool specialInteractionColumnNeeded: {
-                for (let i = 0; i < menuOpener.children.values.length; i++) {
-                    if (menuOpener.children.values[i].buttonType !== QsMenuButtonType.None)
+                const vals = menuOpener.children?.values ?? [];
+                for (let i = 0; i < vals.length; i++) {
+                    if (vals[i].buttonType !== QsMenuButtonType.None)
                         return true;
                 }
                 return false;
             }
-            model: menuOpener.children
+            model: submenu.handle ? menuOpener.children : []
             delegate: SysTrayMenuEntry {
                 required property QsMenuEntry modelData
                 forceIconColumn: menuEntriesRepeater.iconColumnNeeded

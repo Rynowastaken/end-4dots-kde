@@ -11,6 +11,7 @@ Item {
     implicitHeight: column.implicitHeight
     implicitWidth: Appearance.sizes.verticalBarWidth
 
+    readonly property real contentScale: Appearance.sizes.verticalBarContentScale
     readonly property string dateTimeString: DateTime.time
     readonly property bool hasAmPm: dateTimeString.toLowerCase().includes("am") || dateTimeString.toLowerCase().includes("pm")
 
@@ -21,7 +22,7 @@ Item {
 
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: -4
+            spacing: -4 * root.contentScale
 
             Repeater {
                 model: root.dateTimeString.split(/[: ]/)
@@ -30,10 +31,10 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     font.pixelSize: {
                         if (modelData.match(/am|pm/i))
-                            return Appearance.font.pixelSize.smaller;
+                            return Math.round(Appearance.font.pixelSize.smaller * root.contentScale);
                         else
                             // Smaller "am"/"pm" text
-                            return Appearance.font.pixelSize.large;
+                            return Math.round(Appearance.font.pixelSize.large * root.contentScale);
                     }
                     color: Appearance.colors.colOnLayer1
                     text: modelData.padStart(2, "0")
@@ -42,6 +43,11 @@ Item {
         }
         StyledText {
             anchors.horizontalCenter: parent.horizontalCenter
+            horizontalAlignment: Text.AlignHCenter
+            // Shrink to stay on one line inside the background of a narrow bar
+            width: Appearance.sizes.baseVerticalBarWidth - 10
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 6
             font.pixelSize: Appearance.font.pixelSize.smallest
             color: Appearance.colors.colOnLayer1
             text: DateTime.shortDate

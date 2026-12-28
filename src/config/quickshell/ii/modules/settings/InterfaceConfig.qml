@@ -139,6 +139,15 @@ ContentPage {
                 Config.options.dock.monochromeIcons = checked;
             }
         }
+        ConfigSwitch {
+            enabled: Config.options.dock.enable
+            buttonIcon: "apps"
+            text: Translation.tr("Super key opens the app menu (off: search and overview)")
+            checked: Config.options.launcher.superOpensAppMenu
+            onCheckedChanged: {
+                Config.options.launcher.superOpensAppMenu = checked;
+            }
+        }
     }
 
     ContentSection {

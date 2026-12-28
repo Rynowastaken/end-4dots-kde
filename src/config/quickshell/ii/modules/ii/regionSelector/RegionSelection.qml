@@ -29,13 +29,17 @@ PanelWindow {
 
     // Modes
     // TODO: Ask: sidebar AI
-    enum SnipAction { Copy, Edit, Search, CharRecognition, Record, RecordWithSound } 
+    enum SnipAction { Copy, Edit, Search, CharRecognition, Record, RecordWithSound }
     enum SelectionMode { RectCorners, Circle }
     enum Phase { Select, Post }
     property var action: RegionSelection.SnipAction.Copy
     property var selectionMode: RegionSelection.SelectionMode.RectCorners
     property var phase: RegionSelection.Phase.Select
+    property bool useSharedScreenshot: false
+    property string sharedScreenshotPath: ""
+    property bool regionConfirmPending: false
     signal dismiss()
+    signal snipStarted()
 
     // Styles
     property string screenshotDir: Directories.screenshotTemp
@@ -55,20 +59,27 @@ PanelWindow {
 
     // Vars for indicators
     readonly property var windows: [...HyprlandData.windowList].sort((a, b) => {
-        // Sort floating=true windows before others
-        if (a.floating === b.floating) return 0;
+        // Sort floating=true windows before others, then topmost first (stackIndex is KDE only)
+        if (a.floating === b.floating) return (b.stackIndex ?? 0) - (a.stackIndex ?? 0);
         return a.floating ? -1 : 1;
     })
     readonly property var layers: HyprlandData.layers
     readonly property real falsePositivePreventionRatio: 0.5
 
-    // Screen & interaction vars
-    readonly property HyprlandMonitor hyprlandMonitor: Hyprland.monitorFor(screen)
-    readonly property real monitorScale: (hyprlandMonitor && hyprlandMonitor.scale > 0) ? hyprlandMonitor.scale : (screen.devicePixelRatio || 1.0)
-    readonly property real monitorOffsetX: hyprlandMonitor ? (hyprlandMonitor.x || 0) : 0
-    readonly property real monitorOffsetY: hyprlandMonitor ? (hyprlandMonitor.y || 0) : 0
-    property int activeWorkspaceId: hyprlandMonitor.activeWorkspace?.id ?? 0
-    property string screenshotPath: `${root.screenshotDir}/image-${screen.name}`
+    // Screen & monitor geometry (KDE via HyprlandData/KScreen/ShellScreen, Hyprland via HyprlandMonitor)
+    readonly property var monitorData: HyprlandData.monitorForScreen(root.screen)
+    readonly property real monitorScale: {
+        const ms = Number(monitorData?.scale ?? 0);
+        if (ms > 0) return ms;
+        const dpr = Number(root.screen?.devicePixelRatio ?? 0);
+        return dpr > 0 ? dpr : 1.0;
+    }
+    readonly property real monitorOffsetX: Number(monitorData?.x ?? root.screen?.x ?? 0)
+    readonly property real monitorOffsetY: Number(monitorData?.y ?? root.screen?.y ?? 0)
+    readonly property int activeWorkspaceId: Number(monitorData?.activeWorkspace?.id ?? HyprlandData.activeWorkspace?.id ?? 0)
+    property string screenshotPath: (root.useSharedScreenshot && root.sharedScreenshotPath !== "")
+        ? root.sharedScreenshotPath
+        : `${root.screenshotDir}/image-${root.screen.name}.png`
     property real dragStartX: 0
     property real dragStartY: 0
     property real draggingX: 0
@@ -80,38 +91,61 @@ PanelWindow {
     property list<point> points: []
     property var mouseButton: null
     property var imageRegions: []
-    readonly property list<var> windowRegions: RegionFunctions.filterWindowRegionsByLayers(
-        root.windows.filter(w => w.workspace.id === root.activeWorkspaceId || root.activeWorkspaceId === 0),
-        root.layerRegions
-    ).map(window => {
-        return {
-            at: [window.at[0] - root.monitorOffsetX, window.at[1] - root.monitorOffsetY],
-            size: [window.size[0], window.size[1]],
-            class: window.class,
-            title: window.title,
-        }
-    })
+    readonly property list<var> windowRegions: {
+        const filtered = RegionFunctions.filterWindowRegionsByLayers(
+            root.windows.filter(w => {
+                if (!w || w.minimized || w.hasGeometry === false) return false;
+                if (!Array.isArray(w.at) || !Array.isArray(w.size)) return false;
+                if (w.size[0] <= 0 || w.size[1] <= 0) return false;
+                const onWs = root.activeWorkspaceId === 0
+                    || Boolean(w.onAllDesktops)
+                    || (Array.isArray(w.desktops) && w.desktops.includes(root.activeWorkspaceId))
+                    || (w.workspace?.id === root.activeWorkspaceId);
+                if (!onWs) return false;
+                const relX = w.at[0] - root.monitorOffsetX;
+                const relY = w.at[1] - root.monitorOffsetY;
+                return (relX + w.size[0] > 0) && (relY + w.size[1] > 0)
+                    && (relX < root.screen.width) && (relY < root.screen.height);
+            }),
+            root.layerRegions
+        );
+        // On KDE, skip windows entirely covered by one above them (filtered is topmost first)
+        const visibleWindows = HyprlandData.isHyprland ? filtered : filtered.filter((w, i) =>
+            !filtered.slice(0, i).some(above =>
+                above.at[0] <= w.at[0] && above.at[1] <= w.at[1]
+                && above.at[0] + above.size[0] >= w.at[0] + w.size[0]
+                && above.at[1] + above.size[1] >= w.at[1] + w.size[1]));
+        return visibleWindows.map(window => {
+            return {
+                at: [window.at[0] - root.monitorOffsetX, window.at[1] - root.monitorOffsetY],
+                size: [window.size[0], window.size[1]],
+                class: window.class,
+                title: window.title,
+            };
+        });
+    }
     readonly property list<var> layerRegions: {
-        const layersOfThisMonitor = root.layers[root.hyprlandMonitor.name]
-        const topLayers = layersOfThisMonitor?.levels["2"]
+        if (!HyprlandData.isHyprland) return [];
+        const monName = root.monitorData?.name ?? root.screen?.name ?? "";
+        const layersOfThisMonitor = root.layers ? root.layers[monName] : null;
+        const topLayers = layersOfThisMonitor?.levels?.["2"];
         if (!topLayers) return [];
         const nonBarTopLayers = topLayers
             .filter(layer => !(layer.namespace.includes(":bar") || layer.namespace.includes(":verticalBar") || layer.namespace.includes(":dock")))
             .map(layer => {
-            return {
-                at: [layer.x, layer.y],
-                size: [layer.w, layer.h],
-                namespace: layer.namespace,
-            }
-        })
-        const offsetAdjustedLayers = nonBarTopLayers.map(layer => {
+                return {
+                    at: [layer.x, layer.y],
+                    size: [layer.w, layer.h],
+                    namespace: layer.namespace,
+                };
+            });
+        return nonBarTopLayers.map(layer => {
             return {
                 at: [layer.at[0] - root.monitorOffsetX, layer.at[1] - root.monitorOffsetY],
                 size: layer.size,
                 namespace: layer.namespace,
-            }
+            };
         });
-        return offsetAdjustedLayers;
     }
 
     // Config
@@ -126,7 +160,7 @@ PanelWindow {
     property real targetedRegionWidth: 0
     property real targetedRegionHeight: 0
     function targetedRegionValid() {
-        return (root.targetedRegionX >= 0 && root.targetedRegionY >= 0)
+        return (root.targetedRegionX >= 0 && root.targetedRegionY >= 0);
     }
     function setRegionToTargeted() {
         const padding = Config.options.regionSelector.targetRegions.selectionPadding; // Make borders not cut off n stuff
@@ -187,12 +221,13 @@ PanelWindow {
     // Screenshot stuff
     TempScreenshotProcess {
         id: screenshotProc
-        running: true
+        running: !root.useSharedScreenshot
         screen: root.screen
         screenshotDir: root.screenshotDir
         screenshotPath: root.screenshotPath
         onExited: (exitCode, exitStatus) => {
-            if (root.enableContentRegions) imageDetectionProcess.running = true;
+            if (HyprlandData.isHyprland && root.enableContentRegions)
+                imageDetectionProcess.running = true;
             root.preparationDone = !checkRecordingProc.running;
         }
     }
@@ -200,16 +235,17 @@ PanelWindow {
     property bool recordingShouldStop: false
     Process {
         id: checkRecordingProc
-        running: isRecording
+        running: HyprlandData.isHyprland && isRecording
         command: ["pidof", "wf-recorder"]
         onExited: (exitCode, exitStatus) => {
-            root.preparationDone = !screenshotProc.running
             root.recordingShouldStop = (exitCode === 0);
+            root.preparationDone = root.useSharedScreenshot || !screenshotProc.running;
         }
     }
-    property bool preparationDone: false
-    onPreparationDoneChanged: {
-        if (!preparationDone) return;
+    property bool preparationDone: root.useSharedScreenshot && !checkRecordingProc.running
+
+    function _applyPreparationDone() {
+        if (!root.preparationDone) return;
         if (root.isRecording && root.recordingShouldStop) {
             Quickshell.execDetached([Directories.recordScriptPath]);
             root.dismiss();
@@ -218,26 +254,31 @@ PanelWindow {
         root.visible = true;
     }
 
+    onPreparationDoneChanged: _applyPreparationDone()
+    Component.onCompleted: _applyPreparationDone()
+
     Process {
         id: imageDetectionProcess
-        command: ["bash", "-c", `${Directories.scriptPath}/images/find-regions-venv.sh ` 
-            + `--hyprctl ` 
-            + `--image '${StringUtils.shellSingleQuoteEscape(root.screenshotPath)}' ` 
-            + `--max-width ${Math.round(root.screen.width * root.falsePositivePreventionRatio)} ` 
+        command: ["bash", "-c", `${Directories.scriptPath}/images/find-regions-venv.sh `
+            + `--hyprctl `
+            + `--image '${StringUtils.shellSingleQuoteEscape(root.screenshotPath)}' `
+            + `--max-width ${Math.round(root.screen.width * root.falsePositivePreventionRatio)} `
             + `--max-height ${Math.round(root.screen.height * root.falsePositivePreventionRatio)} `]
         stdout: StdioCollector {
             id: imageDimensionCollector
             onStreamFinished: {
-                imageRegions = RegionFunctions.filterImageRegions(
-                    JSON.parse(imageDimensionCollector.text),
-                    root.windowRegions
-                );
+                try {
+                    const parsed = JSON.parse(imageDimensionCollector.text);
+                    imageRegions = RegionFunctions.filterImageRegions(parsed, root.windowRegions);
+                } catch (e) {
+                    imageRegions = [];
+                }
             }
         }
     }
 
     function getScreenshotAction() {
-        switch(root.action) {
+        switch (root.action) {
             case RegionSelection.SnipAction.Copy:
                 return ScreenshotAction.Action.Copy;
             case RegionSelection.SnipAction.Edit:
@@ -259,34 +300,78 @@ PanelWindow {
 
     // Execution after selection
     function snip() {
+        // On KDE, Spectacle -R r opens its own interactive recorder and does not accept CLI region coords
+        if (!HyprlandData.isHyprland && (root.action === RegionSelection.SnipAction.Record || root.action === RegionSelection.SnipAction.RecordWithSound)) {
+            const recordAction = root.getScreenshotAction();
+            const recordCmd = ScreenshotAction.getCommand(0, 0, 1, 1, root.screenshotPath, recordAction, "");
+            if (recordCmd) {
+                root.snipStarted();
+                Quickshell.execDetached(recordCmd);
+            }
+            root.dismiss();
+            return;
+        }
 
-        // Clamp region to screen bounds
-        root.regionX = Math.max(0, Math.min(root.regionX, root.screen.width - root.regionWidth));
-        root.regionY = Math.max(0, Math.min(root.regionY, root.screen.height - root.regionHeight));
-        root.regionWidth = Math.max(0, Math.min(root.regionWidth, root.screen.width - root.regionX));
-        root.regionHeight = Math.max(0, Math.min(root.regionHeight, root.screen.height - root.regionY));
+        // Clamp region to screen bounds without shifting when x/y is negative (e.g. padded target region)
+        const x1 = Math.max(0, Math.min(root.regionX, root.screen.width));
+        const y1 = Math.max(0, Math.min(root.regionY, root.screen.height));
+        const x2 = Math.max(x1, Math.min(root.regionX + root.regionWidth, root.screen.width));
+        const y2 = Math.max(y1, Math.min(root.regionY + root.regionHeight, root.screen.height));
+        root.regionX = x1;
+        root.regionY = y1;
+        root.regionWidth = x2 - x1;
+        root.regionHeight = y2 - y1;
+
+        if (root.regionWidth < 1 || root.regionHeight < 1) {
+            root.dismiss();
+            return;
+        }
 
         // Adjust action
         if (root.action === RegionSelection.SnipAction.Copy || root.action === RegionSelection.SnipAction.Edit) {
             root.action = root.mouseButton === Qt.RightButton ? RegionSelection.SnipAction.Edit : RegionSelection.SnipAction.Copy;
         }
-        
-        const screenshotDir = Config.options.screenSnip.savePath !== "" ? //
+
+        const screenshotDir = Config.options.screenSnip.savePath !== "" ?
             Config.options.screenSnip.savePath : "";
         var screenshotAction = root.getScreenshotAction();
-        const command = ScreenshotAction.getCommand(
-            (root.regionX + root.monitorOffsetX) * root.monitorScale, //
-            (root.regionY + root.monitorOffsetY) * root.monitorScale, //
-            root.regionWidth * root.monitorScale,// 
-            root.regionHeight * root.monitorScale, //
-            root.screenshotPath, //
-            screenshotAction, //
-            screenshotDir
-        )
+        let command;
+        if (HyprlandData.isHyprland) {
+            command = ScreenshotAction.getCommand(
+                root.regionX * root.monitorScale,
+                root.regionY * root.monitorScale,
+                root.regionWidth * root.monitorScale,
+                root.regionHeight * root.monitorScale,
+                root.screenshotPath,
+                screenshotAction,
+                screenshotDir
+            );
+        } else {
+            const bounds = HyprlandData.getDesktopBounds();
+            const relX = (root.regionX + root.monitorOffsetX) - bounds.minX;
+            const relY = (root.regionY + root.monitorOffsetY) - bounds.minY;
+            command = ScreenshotAction.getCommand(
+                relX,
+                relY,
+                root.regionWidth,
+                root.regionHeight,
+                root.screenshotPath,
+                screenshotAction,
+                screenshotDir,
+                bounds
+            );
+        }
+
+        if (!command) {
+            root.dismiss();
+            return;
+        }
+
+        root.snipStarted();
         Quickshell.execDetached(command);
-        if (root.action == RegionSelection.SnipAction.Record || root.action == RegionSelection.SnipAction.RecordWithSound) {
-            root.phase = RegionSelection.Phase.Post
-            root.selectionMode = RegionSelection.SelectionMode.RectCorners
+        if (HyprlandData.isHyprland && (root.action === RegionSelection.SnipAction.Record || root.action === RegionSelection.SnipAction.RecordWithSound)) {
+            root.phase = RegionSelection.Phase.Post;
+            root.selectionMode = RegionSelection.SelectionMode.RectCorners;
         } else {
             root.dismiss();
         }
@@ -294,7 +379,7 @@ PanelWindow {
 
     // Only clickable in Selection phase
     mask: Region {
-        item: switch(root.phase) {
+        item: switch (root.phase) {
             case RegionSelection.Phase.Select: return mouseArea;
             case RegionSelection.Phase.Post: return null;
         }
@@ -362,7 +447,7 @@ PanelWindow {
             root.dragDiffY = mouse.y - root.dragStartY;
             root.points.push({ x: mouse.x, y: mouse.y });
         }
-        
+
         Loader {
             z: 2
             anchors.fill: parent
@@ -406,9 +491,9 @@ PanelWindow {
             model: ScriptModel {
                 values: {
                     if (root.phase === RegionSelection.Phase.Select && root.enableWindowRegions) {
-                        return root.windowRegions
+                        return root.windowRegions;
                     } else {
-                        return []
+                        return [];
                     }
                 }
             }
@@ -417,10 +502,10 @@ PanelWindow {
                 required property var modelData
                 clientDimensions: modelData
                 showIcon: true
-                targeted: !root.draggedAway && //
-                    (root.targetedRegionX === modelData.at[0]  //
-                    && root.targetedRegionY === modelData.at[1] //
-                    && root.targetedRegionWidth === modelData.size[0] //
+                targeted: !root.draggedAway &&
+                    (root.targetedRegionX === modelData.at[0]
+                    && root.targetedRegionY === modelData.at[1]
+                    && root.targetedRegionWidth === modelData.size[0]
                     && root.targetedRegionHeight === modelData.size[1])
 
                 opacity: root.draggedAway ? 0 : root.targetRegionOpacity
@@ -436,9 +521,9 @@ PanelWindow {
             model: ScriptModel {
                 values: {
                     if (root.phase === RegionSelection.Phase.Select && root.enableLayerRegions) {
-                        return root.layerRegions
+                        return root.layerRegions;
                     } else {
-                        return []
+                        return [];
                     }
                 }
             }
@@ -447,7 +532,7 @@ PanelWindow {
                 required property var modelData
                 clientDimensions: modelData
                 targeted: !root.draggedAway &&
-                    (root.targetedRegionX === modelData.at[0] 
+                    (root.targetedRegionX === modelData.at[0]
                     && root.targetedRegionY === modelData.at[1]
                     && root.targetedRegionWidth === modelData.size[0]
                     && root.targetedRegionHeight === modelData.size[1])
@@ -465,9 +550,9 @@ PanelWindow {
             model: ScriptModel {
                 values: {
                     if (root.phase === RegionSelection.Phase.Select && root.enableContentRegions) {
-                        return root.imageRegions
+                        return root.imageRegions;
                     } else {
-                        return []
+                        return [];
                     }
                 }
             }
@@ -476,7 +561,7 @@ PanelWindow {
                 required property var modelData
                 clientDimensions: modelData
                 targeted: !root.draggedAway &&
-                    (root.targetedRegionX === modelData.at[0] 
+                    (root.targetedRegionX === modelData.at[0]
                     && root.targetedRegionY === modelData.at[1]
                     && root.targetedRegionWidth === modelData.size[0]
                     && root.targetedRegionHeight === modelData.size[1])
@@ -552,6 +637,5 @@ PanelWindow {
                 }
             }
         }
-        
     }
 }

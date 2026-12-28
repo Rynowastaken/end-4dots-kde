@@ -98,7 +98,7 @@ PopupWindow {
             }
 
             // Testing
-            implicitHeight: Math.min(158, windowsRow.implicitHeight)
+            implicitHeight: Math.min(168, windowsRow.implicitHeight)
             implicitWidth: windowsRow.implicitWidth
 
             RowLayout {
@@ -112,6 +112,7 @@ PopupWindow {
                     delegate: WindowPreview {
                         required property var modelData
                         toplevel: modelData
+                        onActivated: root.close()
                     }
                 }
             }

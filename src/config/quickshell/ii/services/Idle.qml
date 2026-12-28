@@ -5,83 +5,105 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 
-
 /**
- * KDE port: Idle inhibitor using both the Wayland zwp_idle_inhibit_manager_v1
- * protocol (via Quickshell's IdleInhibitor) AND org.freedesktop.ScreenSaver
- * DBus interface as a fallback to ensure the display stays on.
+ * KDE Plasma 6 Wayland idle & sleep inhibitor.
  *
- * The original code used `Persistent.isNewHyprlandInstance` to detect session
- * resets — on KDE this flag is always true (HYPRLAND_INSTANCE_SIGNATURE is
- * unset). Replaced with a simple state read on startup.
+ * Uses two complementary mechanisms:
+ * 1. Persistent `systemd-inhibit --what=idle:sleep --mode=block cat` process
+ *    with `stdinEnabled: true` so the lock is visible in `systemd-inhibit --list`
+ *    and respected by systemd-logind + KDE PowerDevil. Closing stdin on toggle
+ *    off, reload, or Quickshell exit sends EOF to `cat`, tearing down both `cat`
+ *    and `systemd-inhibit` cleanly with no orphan processes.
+ * 2. Wayland `IdleInhibitor` (zwp_idle_inhibit_manager_v1) attached to a mapped
+ *    1x1 transparent, click-through `PanelWindow` so KWin inhibits Wayland idle
+ *    (screen dimming, DPMS, and kscreenlocker).
  */
 Singleton {
     id: root
 
-    property alias inhibit: idleInhibitor.enabled
-    inhibit: false
+    property bool inhibit: false
+    property bool _restoredFromPersistent: false
 
-    // Cookie returned by org.freedesktop.ScreenSaver.Inhibit (KDE fallback)
-    property int _screensaverCookie: -1
+    function _restoreFromPersistent() {
+        if (root._restoredFromPersistent || !Persistent.ready)
+            return;
+        root._restoredFromPersistent = true;
+        root.inhibit = Persistent.states.idle.inhibit ?? false;
+    }
 
-    // Restore persisted inhibit state on startup (no Hyprland session check)
-    Connections {
-        target: Persistent
-        function onReadyChanged() {
-            if (Persistent.ready) {
-                root.inhibit = Persistent.states.idle.inhibit ?? false;
+    function _syncInhibitProcess() {
+        if (root.inhibit) {
+            if (!inhibitProc.running) {
+                inhibitProc.stdinEnabled = true;
+                inhibitProc.running = true;
+            }
+        } else {
+            inhibitProc.stdinEnabled = false;
+            if (inhibitProc.running) {
+                inhibitProc.running = false;
             }
         }
     }
 
+    Component.onCompleted: {
+        _restoreFromPersistent();
+        _syncInhibitProcess();
+    }
+
+    Component.onDestruction: {
+        inhibitProc.stdinEnabled = false;
+        inhibitProc.running = false;
+    }
+
+    onInhibitChanged: {
+        _syncInhibitProcess();
+    }
+
+    Connections {
+        target: Persistent
+        function onReadyChanged() {
+            root._restoreFromPersistent();
+        }
+    }
+
     function toggleInhibit(active = null) {
+        root._restoredFromPersistent = true;
         if (active !== null) {
             root.inhibit = active;
         } else {
             root.inhibit = !root.inhibit;
         }
         Persistent.states.idle.inhibit = root.inhibit;
-        _applyScreensaverInhibit(root.inhibit);
     }
 
-    // DBus ScreenSaver inhibit/uninhibit as belt-and-suspenders for KDE
     Process {
-        id: screensaverProc
-    }
-
-    function _applyScreensaverInhibit(enable) {
-        if (enable) {
-            screensaverProc.command = [
-                "bash", "-c",
-                "dbus-send --session --print-reply " +
-                "--dest=org.freedesktop.ScreenSaver " +
-                "/org/freedesktop/ScreenSaver " +
-                "org.freedesktop.ScreenSaver.Inhibit " +
-                "string:'quickshell' string:'user-requested' " +
-                "2>/dev/null | awk '/uint32/{print $2}' > /tmp/qs-ss-cookie"
-            ];
-        } else {
-            screensaverProc.command = [
-                "bash", "-c",
-                "COOKIE=$(cat /tmp/qs-ss-cookie 2>/dev/null); " +
-                "[ -n \"$COOKIE\" ] && dbus-send --session " +
-                "--dest=org.freedesktop.ScreenSaver " +
-                "/org/freedesktop/ScreenSaver " +
-                "org.freedesktop.ScreenSaver.UnInhibit " +
-                "uint32:$COOKIE 2>/dev/null; rm -f /tmp/qs-ss-cookie"
-            ];
+        id: inhibitProc
+        command: [
+            "systemd-inhibit",
+            "--what=idle:sleep",
+            "--who=Quickshell",
+            "--why=Keep awake",
+            "--mode=block",
+            "cat"
+        ]
+        onExited: (exitCode, exitStatus) => {
+            if (root.inhibit && exitCode !== 0) {
+                console.warn("[Idle] systemd-inhibit exited unexpectedly with code", exitCode);
+            }
         }
-        screensaverProc.running = false;
-        screensaverProc.running = true;
     }
 
     // Wayland idle inhibitor (zwp_idle_inhibit_manager_v1)
-    // Works on KDE Plasma 6 which supports this protocol
+    // KWin requires a mapped, non-zero-sized surface for the inhibitor to take effect.
     IdleInhibitor {
         id: idleInhibitor
+        enabled: root.inhibit
         window: PanelWindow {
-            implicitWidth: 0
-            implicitHeight: 0
+            id: inhibitorWindow
+            visible: root.inhibit
+            implicitWidth: 1
+            implicitHeight: 1
+            exclusionMode: ExclusionMode.Ignore
             color: "transparent"
             anchors {
                 right: true

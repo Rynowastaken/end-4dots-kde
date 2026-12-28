@@ -1,0 +1,1079 @@
+{
+  "schema_version": 2,
+  "description": "Full end-4 illogical-impulse (ii) keybinds audit & port for KDE Plasma 6 Wayland (native KWin/KDE kglobalshortcutsrc entries + qs-ii-*.desktop custom shortcuts).",
+  "notes": [
+    "Super single-tap (search toggle) and Super hold/release (workspace numbers) are handled by qs-launcher-dbus.py (Round 13/14).",
+    "Global Super+scroll and Ctrl+Super+scroll workspace switching are handled by qs-launcher-dbus.py evdev daemon (Round 13/14).",
+    "Super+Left/Right/Middle mouse drag (move/resize) are native KWin MouseBindings (kwinrc [MouseBindings] CommandAllKey=Meta).",
+    "Round 15 defaults to forcing conflicts to end-4 behavior (always backing up kglobalshortcutsrc and kwinrc first). Pass --keep-conflicts to preserve KDE defaults instead.",
+    "Super+D is bound to KWin Window Maximize (unbinding Show Desktop); Super+F is bound to KWin Window Fullscreen; Alt+F4 is unbound from Window Close so it passes through to VMs."
+  ],
+  "bindings": [
+    {
+      "id": "overview",
+      "type": "desktop",
+      "desktop_id": "qs-ii-overview.desktop",
+      "name": "Quickshell ii: Toggle Overview",
+      "comment": "Toggle Quickshell ii workspace overview and launcher",
+      "exec": "qs -c ii ipc call overview toggle",
+      "shortcuts": [
+        "Meta+Tab"
+      ],
+      "category": "shell",
+      "kde_conflict": "kwin: Walk Through Activities (Meta+Tab)"
+    },
+    {
+      "id": "clipboard",
+      "type": "desktop",
+      "desktop_id": "qs-ii-clipboard.desktop",
+      "name": "Quickshell ii: Clipboard History",
+      "comment": "Open Quickshell ii clipboard history in overview",
+      "exec": "qs -c ii ipc call search clipboardToggle",
+      "shortcuts": [
+        "Meta+V"
+      ],
+      "category": "shell",
+      "kde_conflict": "plasmashell: Show Clipboard Items at Mouse Position (Meta+V)"
+    },
+    {
+      "id": "emoji",
+      "type": "desktop",
+      "desktop_id": "qs-ii-emoji.desktop",
+      "name": "Quickshell ii: Emoji Picker",
+      "comment": "Open Quickshell ii emoji search in overview",
+      "exec": "qs -c ii ipc call search emojiToggle",
+      "shortcuts": [
+        "Meta+."
+      ],
+      "category": "shell",
+      "kde_conflict": "org.kde.plasma.emojier.desktop: Emoji Selector (Meta+.)"
+    },
+    {
+      "id": "sidebar-left",
+      "type": "desktop",
+      "desktop_id": "qs-ii-sidebar-left.desktop",
+      "name": "Quickshell ii: Toggle Left Sidebar",
+      "comment": "Toggle Quickshell ii left sidebar (Super+A / Super+B / Super+O)",
+      "exec": "qs -c ii ipc call sidebarLeft toggle",
+      "shortcuts": [
+        "Meta+A",
+        "Meta+B",
+        "Meta+O"
+      ],
+      "category": "shell",
+      "kde_conflict": null
+    },
+    {
+      "id": "sidebar-left-detach",
+      "type": "desktop",
+      "desktop_id": "qs-ii-sidebar-left-detach.desktop",
+      "name": "Quickshell ii: Detach/Attach Left Sidebar",
+      "comment": "Toggle detached window mode for Quickshell ii left sidebar",
+      "exec": "qs -c ii ipc call sidebarLeft toggleDetach",
+      "shortcuts": [
+        "Meta+Alt+A"
+      ],
+      "category": "shell",
+      "kde_conflict": null
+    },
+    {
+      "id": "sidebar-right",
+      "type": "desktop",
+      "desktop_id": "qs-ii-sidebar-right.desktop",
+      "name": "Quickshell ii: Toggle Right Sidebar",
+      "comment": "Toggle Quickshell ii right sidebar (notifications & quick toggles)",
+      "exec": "qs -c ii ipc call sidebarRight toggle",
+      "shortcuts": [
+        "Meta+N"
+      ],
+      "category": "shell",
+      "kde_conflict": null
+    },
+    {
+      "id": "cheatsheet",
+      "type": "desktop",
+      "desktop_id": "qs-ii-cheatsheet.desktop",
+      "name": "Quickshell ii: Toggle Cheatsheet",
+      "comment": "Toggle Quickshell ii keybinds and elements cheatsheet",
+      "exec": "qs -c ii ipc call cheatsheet toggle",
+      "shortcuts": [
+        "Meta+/"
+      ],
+      "category": "shell",
+      "kde_conflict": null
+    },
+    {
+      "id": "osk",
+      "type": "desktop",
+      "desktop_id": "qs-ii-osk.desktop",
+      "name": "Quickshell ii: Toggle On-Screen Keyboard",
+      "comment": "Toggle Quickshell ii on-screen keyboard",
+      "exec": "qs -c ii ipc call osk toggle",
+      "shortcuts": [
+        "Meta+K"
+      ],
+      "category": "shell",
+      "kde_conflict": null
+    },
+    {
+      "id": "media-controls",
+      "type": "desktop",
+      "desktop_id": "qs-ii-media-controls.desktop",
+      "name": "Quickshell ii: Toggle Media Controls",
+      "comment": "Toggle Quickshell ii media controls popup",
+      "exec": "qs -c ii ipc call mediaControls toggle",
+      "shortcuts": [
+        "Meta+M"
+      ],
+      "category": "shell",
+      "kde_conflict": null
+    },
+    {
+      "id": "overlay",
+      "type": "desktop",
+      "desktop_id": "qs-ii-overlay.desktop",
+      "name": "Quickshell ii: Toggle Widget Overlay",
+      "comment": "Toggle Quickshell ii floating widget overlay",
+      "exec": "qs -c ii ipc call overlay toggle",
+      "shortcuts": [
+        "Meta+G"
+      ],
+      "category": "shell",
+      "kde_conflict": "kwin: Toggle Grid View (Meta+G)"
+    },
+    {
+      "id": "bar",
+      "type": "desktop",
+      "desktop_id": "qs-ii-bar.desktop",
+      "name": "Quickshell ii: Toggle Bar",
+      "comment": "Show or hide the Quickshell ii bar",
+      "exec": "qs -c ii ipc call bar toggle",
+      "shortcuts": [
+        "Meta+J"
+      ],
+      "category": "shell",
+      "kde_conflict": null
+    },
+    {
+      "id": "session",
+      "type": "desktop",
+      "desktop_id": "qs-ii-session.desktop",
+      "name": "Quickshell ii: Toggle Session Menu",
+      "comment": "Toggle Quickshell ii power/session screen",
+      "exec": "qs -c ii ipc call session toggle",
+      "shortcuts": [
+        "Ctrl+Alt+Del"
+      ],
+      "category": "shell",
+      "kde_conflict": "ksmserver: Log Out (Ctrl+Alt+Del)"
+    },
+    {
+      "id": "wallpaper-selector",
+      "type": "desktop",
+      "desktop_id": "qs-ii-wallpaper-selector.desktop",
+      "name": "Quickshell ii: Wallpaper Selector",
+      "comment": "Toggle Quickshell ii wallpaper picker",
+      "exec": "qs -c ii ipc call wallpaperSelector toggle",
+      "shortcuts": [
+        "Ctrl+Meta+T"
+      ],
+      "category": "shell",
+      "kde_conflict": null
+    },
+    {
+      "id": "wallpaper-random",
+      "type": "desktop",
+      "desktop_id": "qs-ii-wallpaper-random.desktop",
+      "name": "Quickshell ii: Random Wallpaper",
+      "comment": "Pick a random wallpaper from the current folder",
+      "exec": "qs -c ii ipc call wallpaperSelector random",
+      "shortcuts": [
+        "Ctrl+Meta+Alt+T"
+      ],
+      "category": "shell",
+      "kde_conflict": null
+    },
+    {
+      "id": "theme-toggle",
+      "type": "desktop",
+      "desktop_id": "qs-ii-theme-toggle.desktop",
+      "name": "Quickshell ii: Toggle Light/Dark Theme",
+      "comment": "Toggle Quickshell ii Material You light and dark mode",
+      "exec": "qs -c ii ipc call theme toggleLightDark",
+      "shortcuts": [
+        "Ctrl+Meta+Shift+D"
+      ],
+      "category": "shell",
+      "kde_conflict": null
+    },
+    {
+      "id": "panel-family-cycle",
+      "type": "desktop",
+      "desktop_id": "qs-ii-panel-family-cycle.desktop",
+      "name": "Quickshell ii: Cycle Panel Family",
+      "comment": "Cycle between Quickshell ii and Waffle panel families",
+      "exec": "qs -c ii ipc call panelFamily cycle",
+      "shortcuts": [
+        "Ctrl+Meta+P"
+      ],
+      "category": "shell",
+      "kde_conflict": null
+    },
+    {
+      "id": "restart-shell",
+      "type": "desktop",
+      "desktop_id": "qs-ii-restart-shell.desktop",
+      "name": "Quickshell ii: Restart Widgets",
+      "comment": "Restart Quickshell ii instance",
+      "exec": "sh -c 'pkill -x qs; pkill -x quickshell; sleep 0.2; nohup qs -c ii >/dev/null 2>&1 &'",
+      "shortcuts": [
+        "Ctrl+Meta+R"
+      ],
+      "category": "shell",
+      "kde_conflict": null
+    },
+    {
+      "id": "welcome",
+      "type": "desktop",
+      "desktop_id": "qs-ii-welcome.desktop",
+      "name": "Quickshell ii: Welcome Window",
+      "comment": "Open Quickshell ii welcome window",
+      "exec": "qs -p $HOME/.config/quickshell/ii/welcome.qml",
+      "shortcuts": [
+        "Meta+Alt+?"
+      ],
+      "category": "shell",
+      "kde_conflict": null
+    },
+    {
+      "id": "region-screenshot",
+      "type": "desktop",
+      "desktop_id": "qs-ii-region-screenshot.desktop",
+      "name": "Quickshell ii: Region Screenshot",
+      "comment": "Capture a screen region to clipboard and file via Quickshell ii",
+      "exec": "spectacle -r",
+      "shortcuts": [
+        "Meta+Shift+S"
+      ],
+      "category": "utilities",
+      "kde_conflict": "org.kde.spectacle.desktop: Rectangular Region"
+    },
+    {
+      "id": "region-search",
+      "type": "desktop",
+      "desktop_id": "qs-ii-region-search.desktop",
+      "name": "Quickshell ii: Region Image Search",
+      "comment": "Capture a screen region for reverse image search",
+      "exec": "qs -c ii ipc call region search",
+      "shortcuts": [
+        "Meta+Shift+A"
+      ],
+      "category": "utilities",
+      "kde_conflict": null
+    },
+    {
+      "id": "region-ocr",
+      "type": "desktop",
+      "desktop_id": "qs-ii-region-ocr.desktop",
+      "name": "Quickshell ii: Region OCR",
+      "comment": "Recognize text in a screen region and copy to clipboard",
+      "exec": "qs -c ii ipc call region ocr",
+      "shortcuts": [
+        "Meta+Shift+X"
+      ],
+      "category": "utilities",
+      "kde_conflict": null
+    },
+    {
+      "id": "screen-translate",
+      "type": "desktop",
+      "desktop_id": "qs-ii-screen-translate.desktop",
+      "name": "Quickshell ii: Screen Translator",
+      "comment": "Translate text on screen via Quickshell ii",
+      "exec": "qs -c ii ipc call screenTranslator translate",
+      "shortcuts": [
+        "Meta+Shift+T"
+      ],
+      "category": "utilities",
+      "kde_conflict": null
+    },
+    {
+      "id": "color-picker",
+      "type": "desktop",
+      "desktop_id": "qs-ii-color-picker.desktop",
+      "name": "Quickshell ii: Pick Color (#RRGGBB)",
+      "comment": "Pick a screen color via KWin ColorPicker and copy #RRGGBB to clipboard",
+      "exec": "sh -c 'c=$(qdbus6 org.kde.KWin /ColorPicker org.kde.kwin.ColorPicker.pick 2>/dev/null) && [ -n \"$c\" ] && hex=$(printf \"#%06X\" $((c & 0xFFFFFF))) && printf \"%s\" \"$hex\" | wl-copy && notify-send \"Color picked\" \"$hex\" -a \"Quickshell\"'",
+      "shortcuts": [
+        "Meta+Shift+C"
+      ],
+      "category": "utilities",
+      "kde_conflict": null
+    },
+    {
+      "id": "region-record",
+      "type": "desktop",
+      "desktop_id": "qs-ii-region-record.desktop",
+      "name": "Quickshell ii: Record Region",
+      "comment": "Record a selected screen region via Quickshell ii / Spectacle",
+      "exec": "qs -c ii ipc call region record",
+      "shortcuts": [
+        "Meta+Shift+R"
+      ],
+      "category": "utilities",
+      "kde_conflict": "org.kde.spectacle.desktop: Record Rectangular Region (Meta+Shift+R)"
+    },
+    {
+      "id": "region-record-sound",
+      "type": "desktop",
+      "desktop_id": "qs-ii-region-record-sound.desktop",
+      "name": "Quickshell ii: Record Region (With Sound)",
+      "comment": "Record a selected screen region with audio via Quickshell ii / Spectacle",
+      "exec": "qs -c ii ipc call region recordWithSound",
+      "shortcuts": [
+        "Meta+Alt+R"
+      ],
+      "category": "utilities",
+      "kde_conflict": "org.kde.spectacle.desktop: Record Screen (Meta+Alt+R)"
+    },
+    {
+      "id": "record-fullscreen",
+      "type": "desktop",
+      "desktop_id": "qs-ii-record-fullscreen.desktop",
+      "name": "Quickshell ii: Record Fullscreen",
+      "comment": "Toggle fullscreen recording via Quickshell ii Spectacle wrapper",
+      "exec": "$HOME/.config/quickshell/ii/scripts/videos/record.sh --fullscreen",
+      "shortcuts": [
+        "Ctrl+Alt+R"
+      ],
+      "category": "utilities",
+      "kde_conflict": null
+    },
+    {
+      "id": "record-fullscreen-sound",
+      "type": "desktop",
+      "desktop_id": "qs-ii-record-fullscreen-sound.desktop",
+      "name": "Quickshell ii: Record Fullscreen (With Sound)",
+      "comment": "Toggle fullscreen recording with audio via Quickshell ii Spectacle wrapper",
+      "exec": "$HOME/.config/quickshell/ii/scripts/videos/record.sh --fullscreen --sound",
+      "shortcuts": [
+        "Meta+Alt+Shift+R"
+      ],
+      "category": "utilities",
+      "kde_conflict": null
+    },
+    {
+      "id": "screenshot-clipboard",
+      "type": "desktop",
+      "desktop_id": "qs-ii-screenshot-clipboard.desktop",
+      "name": "Quickshell ii: Screenshot to Clipboard",
+      "comment": "Capture current monitor screenshot directly to clipboard via Spectacle",
+      "exec": "spectacle -b -c -m",
+      "shortcuts": [
+        "Print"
+      ],
+      "category": "utilities",
+      "kde_conflict": "org.kde.spectacle.desktop: Launch Spectacle (Print)"
+    },
+    {
+      "id": "screenshot-clipboard-file",
+      "type": "desktop",
+      "desktop_id": "qs-ii-screenshot-clipboard-file.desktop",
+      "name": "Quickshell ii: Screenshot to Clipboard & File",
+      "comment": "Capture current monitor screenshot to clipboard and ~/Pictures/Screenshots via Spectacle",
+      "exec": "sh -c 'dir=\"$(xdg-user-dir PICTURES)/Screenshots\"; mkdir -p \"$dir\"; spectacle -b -c -m -o \"$dir/Screenshot_$(date +%Y-%m-%d_%H.%M.%S).png\"'",
+      "shortcuts": [
+        "Ctrl+Print"
+      ],
+      "category": "utilities",
+      "kde_conflict": "org.kde.spectacle.desktop / kwin: Desktop Screenshot (Ctrl+Print)"
+    },
+    {
+      "id": "screen-zoom-out",
+      "type": "native",
+      "component": "kwin",
+      "action": "view_zoom_out",
+      "default_shortcut": "Meta+-",
+      "friendly_name": "Zoom Out",
+      "shortcuts": [
+        "Meta+-",
+        "Meta+Num+-"
+      ],
+      "category": "screen",
+      "kde_conflict": null
+    },
+    {
+      "id": "screen-zoom-in",
+      "type": "native",
+      "component": "kwin",
+      "action": "view_zoom_in",
+      "default_shortcut": "Meta++\\tMeta+=",
+      "friendly_name": "Zoom In",
+      "shortcuts": [
+        "Meta+=",
+        "Meta++",
+        "Meta+Num++"
+      ],
+      "category": "screen",
+      "kde_conflict": null
+    },
+    {
+      "id": "brightness-up",
+      "type": "native",
+      "component": "org_kde_powerdevil",
+      "action": "Increase Screen Brightness",
+      "default_shortcut": "Monitor Brightness Up",
+      "friendly_name": "Increase Screen Brightness",
+      "shortcuts": [
+        "Monitor Brightness Up"
+      ],
+      "category": "media",
+      "kde_conflict": null
+    },
+    {
+      "id": "brightness-down",
+      "type": "native",
+      "component": "org_kde_powerdevil",
+      "action": "Decrease Screen Brightness",
+      "default_shortcut": "Monitor Brightness Down",
+      "friendly_name": "Decrease Screen Brightness",
+      "shortcuts": [
+        "Monitor Brightness Down"
+      ],
+      "category": "media",
+      "kde_conflict": null
+    },
+    {
+      "id": "volume-up",
+      "type": "native",
+      "component": "kmix",
+      "action": "increase_volume",
+      "default_shortcut": "Volume Up",
+      "friendly_name": "Increase Volume",
+      "shortcuts": [
+        "Volume Up"
+      ],
+      "category": "media",
+      "kde_conflict": null
+    },
+    {
+      "id": "volume-down",
+      "type": "native",
+      "component": "kmix",
+      "action": "decrease_volume",
+      "default_shortcut": "Volume Down",
+      "friendly_name": "Decrease Volume",
+      "shortcuts": [
+        "Volume Down"
+      ],
+      "category": "media",
+      "kde_conflict": null
+    },
+    {
+      "id": "audio-mute",
+      "type": "native",
+      "component": "kmix",
+      "action": "mute",
+      "default_shortcut": "Volume Mute",
+      "friendly_name": "Mute",
+      "shortcuts": [
+        "Volume Mute",
+        "Meta+Shift+M"
+      ],
+      "category": "media",
+      "kde_conflict": null
+    },
+    {
+      "id": "mic-mute",
+      "type": "native",
+      "component": "kmix",
+      "action": "mic_mute",
+      "default_shortcut": "Microphone Mute\\tMeta+Volume Mute",
+      "friendly_name": "Mute Microphone",
+      "shortcuts": [
+        "Microphone Mute",
+        "Alt+Volume Mute",
+        "Meta+Alt+M"
+      ],
+      "category": "media",
+      "kde_conflict": null
+    },
+    {
+      "id": "media-next",
+      "type": "native",
+      "component": "mediacontrol",
+      "action": "nextmedia",
+      "default_shortcut": "Media Next",
+      "friendly_name": "Media playback next",
+      "shortcuts": [
+        "Media Next",
+        "Meta+Shift+N"
+      ],
+      "category": "media",
+      "kde_conflict": null
+    },
+    {
+      "id": "media-prev",
+      "type": "native",
+      "component": "mediacontrol",
+      "action": "previousmedia",
+      "default_shortcut": "Media Previous",
+      "friendly_name": "Media playback previous",
+      "shortcuts": [
+        "Media Previous",
+        "Meta+Shift+B"
+      ],
+      "category": "media",
+      "kde_conflict": null
+    },
+    {
+      "id": "media-play-pause",
+      "type": "native",
+      "component": "mediacontrol",
+      "action": "playpausemedia",
+      "default_shortcut": "Media Play",
+      "friendly_name": "Play/Pause media playback",
+      "shortcuts": [
+        "Media Play",
+        "Media Pause",
+        "Meta+Shift+P"
+      ],
+      "category": "media",
+      "kde_conflict": "mediacontrol: Pause media playback (Media Pause)"
+    },
+    {
+      "id": "window-focus-left",
+      "type": "native",
+      "component": "kwin",
+      "action": "Switch Window Left",
+      "default_shortcut": "Meta+Alt+Left",
+      "friendly_name": "Switch to Window to the Left",
+      "shortcuts": [
+        "Meta+Left",
+        "Meta+["
+      ],
+      "category": "window",
+      "kde_conflict": "kwin: Window Quick Tile Left (Meta+Left)"
+    },
+    {
+      "id": "window-focus-right",
+      "type": "native",
+      "component": "kwin",
+      "action": "Switch Window Right",
+      "default_shortcut": "Meta+Alt+Right",
+      "friendly_name": "Switch to Window to the Right",
+      "shortcuts": [
+        "Meta+Right",
+        "Meta+]"
+      ],
+      "category": "window",
+      "kde_conflict": "kwin: Window Quick Tile Right (Meta+Right)"
+    },
+    {
+      "id": "window-focus-up",
+      "type": "native",
+      "component": "kwin",
+      "action": "Switch Window Up",
+      "default_shortcut": "Meta+Alt+Up",
+      "friendly_name": "Switch to Window Above",
+      "shortcuts": [
+        "Meta+Up"
+      ],
+      "category": "window",
+      "kde_conflict": "kwin: Window Quick Tile Top (Meta+Up)"
+    },
+    {
+      "id": "window-focus-down",
+      "type": "native",
+      "component": "kwin",
+      "action": "Switch Window Down",
+      "default_shortcut": "Meta+Alt+Down",
+      "friendly_name": "Switch to Window Below",
+      "shortcuts": [
+        "Meta+Down"
+      ],
+      "category": "window",
+      "kde_conflict": "kwin: Window Quick Tile Bottom (Meta+Down)"
+    },
+    {
+      "id": "window-move-left",
+      "type": "native",
+      "component": "kwin",
+      "action": "Window Quick Tile Left",
+      "default_shortcut": "Meta+Left",
+      "friendly_name": "Quick Tile Window to the Left",
+      "shortcuts": [
+        "Meta+Shift+Left"
+      ],
+      "category": "window",
+      "kde_conflict": null
+    },
+    {
+      "id": "window-move-right",
+      "type": "native",
+      "component": "kwin",
+      "action": "Window Quick Tile Right",
+      "default_shortcut": "Meta+Right",
+      "friendly_name": "Quick Tile Window to the Right",
+      "shortcuts": [
+        "Meta+Shift+Right"
+      ],
+      "category": "window",
+      "kde_conflict": null
+    },
+    {
+      "id": "window-move-up",
+      "type": "native",
+      "component": "kwin",
+      "action": "Window Quick Tile Top",
+      "default_shortcut": "Meta+Up",
+      "friendly_name": "Quick Tile Window to the Top",
+      "shortcuts": [
+        "Meta+Shift+Up"
+      ],
+      "category": "window",
+      "kde_conflict": null
+    },
+    {
+      "id": "window-move-down",
+      "type": "native",
+      "component": "kwin",
+      "action": "Window Quick Tile Bottom",
+      "default_shortcut": "Meta+Down",
+      "friendly_name": "Quick Tile Window to the Bottom",
+      "shortcuts": [
+        "Meta+Shift+Down"
+      ],
+      "category": "window",
+      "kde_conflict": null
+    },
+    {
+      "id": "window-close",
+      "type": "native",
+      "component": "kwin",
+      "action": "Window Close",
+      "default_shortcut": "Alt+F4",
+      "friendly_name": "Close Window",
+      "shortcuts": [
+        "Meta+Q"
+      ],
+      "category": "window",
+      "kde_conflict": "plasmashell: Show Activity Switcher (Meta+Q)"
+    },
+    {
+      "id": "window-kill",
+      "type": "native",
+      "component": "kwin",
+      "action": "Kill Window",
+      "default_shortcut": "Meta+Ctrl+Esc",
+      "friendly_name": "Kill Window",
+      "shortcuts": [
+        "Meta+Alt+Shift+Q"
+      ],
+      "category": "window",
+      "kde_conflict": null
+    },
+    {
+      "id": "window-float",
+      "type": "desktop",
+      "desktop_id": "qs-ii-window-float.desktop",
+      "name": "Quickshell ii: Toggle Window Float / Un-tile",
+      "comment": "Toggle active window between floating (un-tiled/un-maximized) and maximized via KWin script",
+      "exec": "python3 $HOME/.config/quickshell/ii/scripts/kde-keybinds/qs-kwin-action.py float-toggle",
+      "shortcuts": [
+        "Meta+Alt+Space"
+      ],
+      "category": "window",
+      "kde_conflict": null
+    },
+    {
+      "id": "window-maximize",
+      "type": "native",
+      "component": "kwin",
+      "action": "Window Maximize",
+      "default_shortcut": "Meta+PgUp",
+      "friendly_name": "Maximize Window",
+      "shortcuts": [
+        "Meta+D"
+      ],
+      "category": "window",
+      "kde_conflict": "kwin: Show Desktop (Meta+D)"
+    },
+    {
+      "id": "window-fullscreen",
+      "type": "native",
+      "component": "kwin",
+      "action": "Window Fullscreen",
+      "default_shortcut": "",
+      "friendly_name": "Make Window Fullscreen",
+      "shortcuts": [
+        "Meta+F"
+      ],
+      "category": "window",
+      "kde_conflict": null
+    },
+    {
+      "id": "window-pin",
+      "type": "native",
+      "component": "kwin",
+      "action": "Window Above Other Windows",
+      "default_shortcut": "",
+      "friendly_name": "Keep Window Above Others",
+      "shortcuts": [
+        "Meta+P"
+      ],
+      "category": "window",
+      "kde_conflict": "org_kde_powerdevil / kded: Switch Display (Meta+P)"
+    },
+    {
+      "id": "window-to-desktop-{n}",
+      "type": "native",
+      "range": [
+        1,
+        10
+      ],
+      "component": "kwin",
+      "action": "Window to Desktop {n}",
+      "default_shortcut": "",
+      "friendly_name": "Window to Desktop {n}",
+      "shortcuts": [
+        "Meta+Alt+{key}",
+        "Meta+Alt+Num+{key}"
+      ],
+      "category": "window",
+      "kde_conflict": null
+    },
+    {
+      "id": "window-to-desktop-left",
+      "type": "native",
+      "component": "kwin",
+      "action": "Window One Desktop to the Left",
+      "default_shortcut": "Meta+Ctrl+Shift+Left",
+      "friendly_name": "Window One Desktop to the Left",
+      "shortcuts": [
+        "Meta+Shift+PgUp",
+        "Meta+Alt+PgUp",
+        "Ctrl+Meta+Shift+Left"
+      ],
+      "category": "window",
+      "kde_conflict": null
+    },
+    {
+      "id": "window-to-desktop-right",
+      "type": "native",
+      "component": "kwin",
+      "action": "Window One Desktop to the Right",
+      "default_shortcut": "Meta+Ctrl+Shift+Right",
+      "friendly_name": "Window One Desktop to the Right",
+      "shortcuts": [
+        "Meta+Shift+PgDown",
+        "Meta+Alt+PgDown",
+        "Ctrl+Meta+Shift+Right"
+      ],
+      "category": "window",
+      "kde_conflict": null
+    },
+    {
+      "id": "scratchpad-send",
+      "type": "desktop",
+      "desktop_id": "qs-ii-scratchpad-send.desktop",
+      "name": "Quickshell ii: Send Window to Scratchpad",
+      "comment": "Stash the active window into the KDE scratchpad stack and minimize it",
+      "exec": "python3 $HOME/.config/quickshell/ii/scripts/kde-keybinds/qs-kwin-action.py scratchpad-send",
+      "shortcuts": [
+        "Meta+Alt+S"
+      ],
+      "category": "window",
+      "kde_conflict": null
+    },
+    {
+      "id": "scratchpad-toggle",
+      "type": "desktop",
+      "desktop_id": "qs-ii-scratchpad-toggle.desktop",
+      "name": "Quickshell ii: Toggle Scratchpad",
+      "comment": "Toggle scratchpad window on the current virtual desktop",
+      "exec": "python3 $HOME/.config/quickshell/ii/scripts/kde-keybinds/qs-kwin-action.py scratchpad-toggle",
+      "shortcuts": [
+        "Meta+S",
+        "Ctrl+Meta+S"
+      ],
+      "category": "workspace",
+      "kde_conflict": null
+    },
+    {
+      "id": "window-resize-640x480",
+      "type": "desktop",
+      "desktop_id": "qs-ii-window-resize-640x480.desktop",
+      "name": "Quickshell ii: Resize Window to 640x480",
+      "comment": "Resize active window to 640x480 (end-4 Make window not amogus large)",
+      "exec": "python3 $HOME/.config/quickshell/ii/scripts/kde-keybinds/qs-kwin-action.py resize 640 480",
+      "shortcuts": [
+        "Ctrl+Meta+\\\\"
+      ],
+      "category": "window",
+      "kde_conflict": null
+    },
+    {
+      "id": "workspace-{n}",
+      "type": "native",
+      "range": [
+        1,
+        10
+      ],
+      "component": "kwin",
+      "action": "Switch to Desktop {n}",
+      "default_shortcut": "",
+      "friendly_name": "Switch to Desktop {n}",
+      "shortcuts": [
+        "Meta+{key}",
+        "Meta+Num+{key}"
+      ],
+      "category": "workspace",
+      "kde_conflict": "plasmashell: Activate Task Manager Entry 1..9 / kwin: view_actual_size (Meta+0)"
+    },
+    {
+      "id": "workspace-left",
+      "type": "native",
+      "component": "kwin",
+      "action": "Switch One Desktop to the Left",
+      "default_shortcut": "Meta+Ctrl+Left",
+      "friendly_name": "Switch One Desktop to the Left",
+      "shortcuts": [
+        "Ctrl+Meta+Left",
+        "Meta+PgUp",
+        "Ctrl+Meta+PgUp",
+        "Ctrl+Meta+["
+      ],
+      "category": "workspace",
+      "kde_conflict": "kwin: Window Maximize (Meta+PgUp)"
+    },
+    {
+      "id": "workspace-right",
+      "type": "native",
+      "component": "kwin",
+      "action": "Switch One Desktop to the Right",
+      "default_shortcut": "Meta+Ctrl+Right",
+      "friendly_name": "Switch One Desktop to the Right",
+      "shortcuts": [
+        "Ctrl+Meta+Right",
+        "Meta+PgDown",
+        "Ctrl+Meta+PgDown",
+        "Ctrl+Meta+]"
+      ],
+      "category": "workspace",
+      "kde_conflict": "kwin: Window Minimize (Meta+PgDown)"
+    },
+    {
+      "id": "workspace-jump-up",
+      "type": "desktop",
+      "desktop_id": "qs-ii-workspace-jump-up.desktop",
+      "name": "Quickshell ii: Workspace Jump -5",
+      "comment": "Jump 5 virtual desktops backward (matches end-4 r-5)",
+      "exec": "python3 $HOME/.config/quickshell/ii/scripts/kde-keybinds/qs-kwin-action.py desktop-delta -5",
+      "shortcuts": [
+        "Ctrl+Meta+Up"
+      ],
+      "category": "workspace",
+      "kde_conflict": "kwin: Switch One Desktop Up (Meta+Ctrl+Up)"
+    },
+    {
+      "id": "workspace-jump-down",
+      "type": "desktop",
+      "desktop_id": "qs-ii-workspace-jump-down.desktop",
+      "name": "Quickshell ii: Workspace Jump +5",
+      "comment": "Jump 5 virtual desktops forward (matches end-4 r+5)",
+      "exec": "python3 $HOME/.config/quickshell/ii/scripts/kde-keybinds/qs-kwin-action.py desktop-delta 5",
+      "shortcuts": [
+        "Ctrl+Meta+Down"
+      ],
+      "category": "workspace",
+      "kde_conflict": "kwin: Switch One Desktop Down (Meta+Ctrl+Down)"
+    },
+    {
+      "id": "workspace-busy-prev",
+      "type": "desktop",
+      "desktop_id": "qs-ii-workspace-busy-prev.desktop",
+      "name": "Quickshell ii: Focus Previous Busy Workspace",
+      "comment": "Switch to the previous virtual desktop containing windows (end-4 m-1)",
+      "exec": "python3 $HOME/.config/quickshell/ii/scripts/kde-keybinds/qs-kwin-action.py desktop-busy -1",
+      "shortcuts": [
+        "Ctrl+Alt+Meta+Left"
+      ],
+      "category": "workspace",
+      "kde_conflict": null
+    },
+    {
+      "id": "workspace-busy-next",
+      "type": "desktop",
+      "desktop_id": "qs-ii-workspace-busy-next.desktop",
+      "name": "Quickshell ii: Focus Next Busy Workspace",
+      "comment": "Switch to the next virtual desktop containing windows (end-4 m+1)",
+      "exec": "python3 $HOME/.config/quickshell/ii/scripts/kde-keybinds/qs-kwin-action.py desktop-busy 1",
+      "shortcuts": [
+        "Ctrl+Alt+Meta+Right"
+      ],
+      "category": "workspace",
+      "kde_conflict": null
+    },
+    {
+      "id": "session-lock",
+      "type": "native",
+      "component": "ksmserver",
+      "action": "Lock Session",
+      "default_shortcut": "Meta+L\\tScreensaver",
+      "friendly_name": "Lock Session",
+      "shortcuts": [
+        "Meta+L",
+        "Screensaver"
+      ],
+      "category": "session",
+      "kde_conflict": null
+    },
+    {
+      "id": "session-suspend",
+      "type": "native",
+      "component": "org_kde_powerdevil",
+      "action": "Sleep",
+      "default_shortcut": "Sleep",
+      "friendly_name": "Suspend",
+      "shortcuts": [
+        "Sleep",
+        "Meta+Shift+L"
+      ],
+      "category": "session",
+      "kde_conflict": null
+    },
+    {
+      "id": "session-poweroff",
+      "type": "native",
+      "component": "ksmserver",
+      "action": "Halt Without Confirmation",
+      "default_shortcut": "",
+      "friendly_name": "Shut Down Without Confirmation",
+      "shortcuts": [
+        "Ctrl+Alt+Meta+Shift+Del"
+      ],
+      "category": "session",
+      "kde_conflict": null
+    },
+    {
+      "id": "app-terminal",
+      "type": "desktop",
+      "desktop_id": "qs-ii-app-terminal.desktop",
+      "name": "Quickshell ii: Terminal (kitty)",
+      "comment": "Launch kitty terminal (Super+Return / Super+T / Ctrl+Alt+T)",
+      "exec": "kitty",
+      "shortcuts": [
+        "Meta+Return",
+        "Meta+T",
+        "Ctrl+Alt+T"
+      ],
+      "category": "apps",
+      "kde_conflict": "kwin: Toggle Tiles Editor (Meta+T); org.kde.konsole.desktop (Ctrl+Alt+T)"
+    },
+    {
+      "id": "app-files",
+      "type": "desktop",
+      "desktop_id": "qs-ii-app-files.desktop",
+      "name": "Quickshell ii: File Manager (Dolphin)",
+      "comment": "Launch Dolphin file manager",
+      "exec": "dolphin",
+      "shortcuts": [
+        "Meta+E"
+      ],
+      "category": "apps",
+      "kde_conflict": "org.kde.dolphin.desktop (Meta+E)"
+    },
+    {
+      "id": "app-browser",
+      "type": "desktop",
+      "desktop_id": "qs-ii-app-browser.desktop",
+      "name": "Quickshell ii: Browser (Helium)",
+      "comment": "Launch Helium browser",
+      "exec": "helium-browser",
+      "shortcuts": [
+        "Meta+W"
+      ],
+      "category": "apps",
+      "kde_conflict": "kwin: Overview (Meta+W)"
+    },
+    {
+      "id": "app-code",
+      "type": "desktop",
+      "desktop_id": "qs-ii-app-code.desktop",
+      "name": "Quickshell ii: Code Editor",
+      "comment": "Launch Antigravity / VS Code editor",
+      "exec": "sh -c 'command -v antigravity >/dev/null && exec antigravity; command -v code >/dev/null && exec code; exec codium'",
+      "shortcuts": [
+        "Meta+C"
+      ],
+      "category": "apps",
+      "kde_conflict": null
+    },
+    {
+      "id": "app-office",
+      "type": "desktop",
+      "desktop_id": "qs-ii-app-office.desktop",
+      "name": "Quickshell ii: Office Software",
+      "comment": "Launch LibreOffice / WPS",
+      "exec": "sh -c 'command -v libreoffice >/dev/null && exec libreoffice; exec wps'",
+      "shortcuts": [
+        "Ctrl+Alt+Meta+Shift+W"
+      ],
+      "category": "apps",
+      "kde_conflict": null
+    },
+    {
+      "id": "app-editor",
+      "type": "desktop",
+      "desktop_id": "qs-ii-app-editor.desktop",
+      "name": "Quickshell ii: Text Editor",
+      "comment": "Launch Kate / KWrite text editor",
+      "exec": "sh -c 'command -v kate >/dev/null && exec kate; exec kwrite'",
+      "shortcuts": [
+        "Meta+X"
+      ],
+      "category": "apps",
+      "kde_conflict": null
+    },
+    {
+      "id": "app-volume-mixer",
+      "type": "desktop",
+      "desktop_id": "qs-ii-app-volume-mixer.desktop",
+      "name": "Quickshell ii: Volume Mixer",
+      "comment": "Launch pavucontrol or Plasma Audio Volume settings",
+      "exec": "sh -c 'command -v pavucontrol >/dev/null && exec pavucontrol; exec systemsettings kcm_pulseaudio'",
+      "shortcuts": [
+        "Ctrl+Meta+V"
+      ],
+      "category": "apps",
+      "kde_conflict": null
+    },
+    {
+      "id": "app-settings",
+      "type": "desktop",
+      "desktop_id": "qs-ii-app-settings.desktop",
+      "name": "Quickshell ii: System Settings",
+      "comment": "Launch KDE System Settings",
+      "exec": "systemsettings",
+      "shortcuts": [
+        "Meta+I"
+      ],
+      "category": "apps",
+      "kde_conflict": null
+    },
+    {
+      "id": "app-taskmanager",
+      "type": "desktop",
+      "desktop_id": "qs-ii-app-taskmanager.desktop",
+      "name": "Quickshell ii: Task Manager",
+      "comment": "Launch Plasma System Monitor",
+      "exec": "plasma-systemmonitor",
+      "shortcuts": [
+        "Ctrl+Shift+Esc"
+      ],
+      "category": "apps",
+      "kde_conflict": "org.kde.plasma-systemmonitor.desktop (Ctrl+Esc)"
+    }
+  ]
+}

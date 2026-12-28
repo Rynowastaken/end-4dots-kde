@@ -405,7 +405,8 @@ Singleton {
         property real searchWidth: 360
         property real sidebarWidth: 460
         property real sidebarWidthExtended: 750
-        property real baseVerticalBarWidth: 46
+        property real baseVerticalBarWidth: Math.max(26, Math.min(60, Config.options?.bar.verticalWidth ?? 38))
+        property real verticalBarContentScale: Math.min(1, baseVerticalBarWidth / 38) // Contents are full size from 38px up
         property real verticalBarWidth: Config.options.bar.cornerStyle == 1 ? 
             (baseVerticalBarWidth + root.sizes.hyprlandGapsOut * 2) : baseVerticalBarWidth
         property real wallpaperSelectorWidth: 1200

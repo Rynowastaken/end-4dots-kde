@@ -15,6 +15,7 @@ Item {
 
     ClippedFilledCircularProgress {
         id: resourceProgress
+        implicitSize: Math.round(18 * Appearance.sizes.verticalBarContentScale)
         anchors.centerIn: parent
         value: percentage
         enableAnimation: false
@@ -25,7 +26,7 @@ Item {
             font.weight: Font.Medium
             fill: 1
             text: root.iconName
-            iconSize: 13
+            iconSize: Math.round(13 * Appearance.sizes.verticalBarContentScale)
             color: Appearance.colors.colOnSecondaryContainer
         }
     }

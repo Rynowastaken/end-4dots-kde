@@ -17,7 +17,7 @@ Item {
     property real verticalMargin: verticalPadding
     
     function updateAnchor() {
-        tooltipLoader.item?.anchor.updateAnchor();
+        tooltipLoader.item?.updatePopupAnchor();
     }
 
     readonly property bool internalVisibleCondition: (extraVisibleCondition && (parent.hovered === undefined || parent?.hovered)) || alternativeVisibleCondition
@@ -39,20 +39,47 @@ Item {
         anchors.fill: parent
         active: root.internalVisibleCondition
         sourceComponent: PopupWindow {
+            id: tooltipPopup
             visible: true
+
+            function syncAnchorRect() {
+                const win = root.QsWindow?.window;
+                const target = root.parent;
+                if (!win || !target)
+                    return;
+                const pos = root.QsWindow.mapFromItem(target, 0, 0);
+                anchor.rect.x = Math.round(pos.x);
+                anchor.rect.y = Math.round(pos.y);
+                anchor.rect.width = Math.max(1, Math.round(target.width));
+                anchor.rect.height = Math.max(1, Math.round(target.height));
+            }
+
+            function updatePopupAnchor() {
+                if (!root.QsWindow?.window || !root.parent)
+                    return;
+                anchor.updateAnchor();
+            }
+
             anchor {
-                window: root.QsWindow.window
-                item: root.parent
+                window: root.QsWindow?.window ?? null
+                rect.x: 0
+                rect.y: 0
+                rect.width: 1
+                rect.height: 1
                 edges: root.anchorEdges
                 gravity: root.anchorGravity
+                adjustment: PopupAdjustment.Slide | PopupAdjustment.Flip
+                onAnchoring: tooltipPopup.syncAnchorRect()
             }
             mask: Region {
                 item: null
             }
 
             color: "transparent"
-            implicitWidth: root.contentItem.implicitWidth + root.horizontalMargin * 2
-            implicitHeight: root.contentItem.implicitHeight + root.verticalMargin * 2
+            implicitWidth: Math.max(1, root.contentItem.implicitWidth + root.horizontalMargin * 2)
+            implicitHeight: Math.max(1, root.contentItem.implicitHeight + root.verticalMargin * 2)
+
+            Component.onCompleted: tooltipPopup.updatePopupAnchor()
 
             data: [root.contentItem]
         }

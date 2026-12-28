@@ -21,7 +21,9 @@ MouseArea {
 
     // Force focus on entry
     function forceFieldFocus() {
-        passwordBox.forceActiveFocus();
+        if (passwordBox.enabled) {
+            passwordBox.forceActiveFocus();
+        }
     }
     Connections {
         target: context
@@ -35,7 +37,9 @@ MouseArea {
         forceFieldFocus();
     }
     onPositionChanged: mouse => {
-        forceFieldFocus();
+        if (!passwordBox.activeFocus) {
+            forceFieldFocus();
+        }
     }
 
     // Toolbar appearing animation
@@ -52,49 +56,119 @@ MouseArea {
         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
     }
 
+    // Delayed focus re-acquisition to catch Wayland wl_keyboard.enter arriving after map
+    Timer {
+        id: focusInitTimer
+        interval: 120
+        repeat: false
+        onTriggered: root.forceFieldFocus()
+    }
+
     // Init
     Component.onCompleted: {
         forceFieldFocus();
+        Qt.callLater(forceFieldFocus);
+        focusInitTimer.start();
         toolbarScale = 1;
         toolbarOpacity = 1;
     }
 
-    // Key presses
+    // Key presses (fallback forwarding in case surface has focus before passwordBox)
     property bool ctrlHeld: false
     Keys.onPressed: event => {
         root.context.resetClearTimer();
         if (event.key === Qt.Key_Control) {
             root.ctrlHeld = true;
+            return;
         }
-        if (event.key === Qt.Key_Escape) { // Esc to clear
-            root.context.currentText = "";
-        } 
-        forceFieldFocus();
+        if (event.key === Qt.Key_CapsLock) {
+            root.context.scheduleCapsLockPoll();
+            return;
+        }
+        if (event.key === Qt.Key_Escape) { // Esc to clear text & cancel pending power/reboot/logout
+            root.context.clearText();
+            root.context.resetTargetAction();
+            root.context.showFailure = false;
+            root.context.failureMessage = "";
+            GlobalStates.screenUnlockFailed = false;
+            forceFieldFocus();
+            event.accepted = true;
+            return;
+        }
+        if (!passwordBox.activeFocus && !root.context.unlockInProgress) {
+            forceFieldFocus();
+            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                root.context.tryUnlock(root.ctrlHeld);
+                event.accepted = true;
+            } else if (event.key === Qt.Key_Backspace) {
+                if (root.context.currentText.length > 0) {
+                    root.context.currentText = root.context.currentText.slice(0, -1);
+                }
+                event.accepted = true;
+            } else if (event.text && event.text.length > 0 && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                root.context.currentText += event.text;
+                passwordBox.cursorPosition = passwordBox.text.length;
+                event.accepted = true;
+            }
+        }
     }
     Keys.onReleased: event => {
         if (event.key === Qt.Key_Control) {
             root.ctrlHeld = false;
         }
-        forceFieldFocus();
     }
 
-    // RippleButton {
-    //     anchors {
-    //         top: parent.top
-    //         left: parent.left
-    //         leftMargin: 10
-    //         topMargin: 10
-    //     }
-    //     implicitHeight: 40
-    //     colBackground: Appearance.colors.colLayer2
-    //     onClicked: {
-    //         context.unlocked(LockContext.ActionEnum.Unlock);
-    //         GlobalStates.screenLocked = false;
-    //     }
-    //     contentItem: StyledText {
-    //         text: "[[ DEBUG BYPASS ]]"
-    //     }
-    // }
+    // Compact status / error / CapsLock pill above mainIsland
+    Rectangle {
+        id: statusPill
+        readonly property bool isError: root.context.showFailure || GlobalStates.screenUnlockFailed
+        readonly property string statusText: {
+            if (isError) {
+                return root.context.failureMessage.length > 0
+                    ? root.context.failureMessage
+                    : Translation.tr("Incorrect password");
+            }
+            if (root.context.capsLockOn) {
+                return Translation.tr("Caps Lock is on");
+            }
+            return "";
+        }
+
+        visible: statusText.length > 0
+        anchors {
+            horizontalCenter: mainIsland.horizontalCenter
+            bottom: mainIsland.top
+            bottomMargin: 12
+        }
+        height: 34
+        width: Math.max(0, Math.min(root.width - 48, statusRow.implicitWidth + 28))
+        radius: height / 2
+        color: isError ? Appearance.colors.colErrorContainer : Appearance.colors.colLayer2
+        border.width: 1
+        border.color: isError ? Appearance.colors.colError : Appearance.colors.colLayer0Border
+        opacity: root.toolbarOpacity
+
+        Row {
+            id: statusRow
+            anchors.centerIn: parent
+            spacing: 6
+
+            MaterialSymbol {
+                visible: !statusPill.isError && root.context.capsLockOn
+                anchors.verticalCenter: parent.verticalCenter
+                text: "keyboard_capslock"
+                iconSize: 18
+                color: Appearance.colors.colPrimary
+            }
+
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: statusPill.statusText
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: statusPill.isError ? Appearance.colors.colOnErrorContainer : Appearance.colors.colOnLayer1
+            }
+        }
+    }
 
     // Main toolbar: password box
     Toolbar {
@@ -131,6 +205,8 @@ MouseArea {
         ToolbarTextField {
             id: passwordBox
             Layout.rightMargin: -Layout.leftMargin
+            leftPadding: 10
+            rightPadding: root.context.capsLockOn ? 32 : 10
             placeholderText: GlobalStates.screenUnlockFailed ? Translation.tr("Incorrect password") : Translation.tr("Enter password")
 
             // Style
@@ -138,28 +214,64 @@ MouseArea {
             font.pixelSize: Appearance.font.pixelSize.small
             selectedTextColor: materialShapeChars ? "transparent" : Appearance.colors.colOnSecondaryContainer
             selectionColor: materialShapeChars ? "transparent" : Appearance.colors.colSecondaryContainer
+            cursorDelegate: materialShapeChars ? emptyCursorComp : null
 
-            // Password
+            Component {
+                id: emptyCursorComp
+                Item {}
+            }
+
+            // Password & fcitx5/IME bypass hints (forces text-input-v3 password purpose so IME passes ASCII through)
             enabled: !root.context.unlockInProgress
             echoMode: TextInput.Password
-            inputMethodHints: Qt.ImhSensitiveData
+            inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase | Qt.ImhHiddenText
+
+            // Re-acquire focus whenever enabled flips back to true after a failed PAM attempt
+            onEnabledChanged: {
+                if (enabled) {
+                    Qt.callLater(root.forceFieldFocus);
+                }
+            }
 
             // Synchronizing (across monitors) and unlocking
-            onTextChanged: root.context.currentText = this.text
+            onTextChanged: {
+                if (root.context.currentText !== this.text) {
+                    root.context.currentText = this.text;
+                }
+            }
             onAccepted: {
-                root.context.tryUnlock(ctrlHeld);
+                root.context.tryUnlock(root.ctrlHeld);
             }
             Connections {
                 target: root.context
                 function onCurrentTextChanged() {
-                    passwordBox.text = root.context.currentText;
+                    if (passwordBox.text !== root.context.currentText) {
+                        passwordBox.text = root.context.currentText;
+                    }
                 }
             }
 
             Keys.onPressed: event => {
                 root.context.resetClearTimer();
+                if (event.key === Qt.Key_Control) {
+                    root.ctrlHeld = true;
+                } else if (event.key === Qt.Key_CapsLock) {
+                    root.context.scheduleCapsLockPoll();
+                } else if (event.key === Qt.Key_Escape) {
+                    root.context.clearText();
+                    root.context.resetTargetAction();
+                    root.context.showFailure = false;
+                    root.context.failureMessage = "";
+                    GlobalStates.screenUnlockFailed = false;
+                    event.accepted = true;
+                }
             }
-            
+            Keys.onReleased: event => {
+                if (event.key === Qt.Key_Control) {
+                    root.ctrlHeld = false;
+                }
+            }
+
             layer.enabled: true
             layer.effect: OpacityMask {
                 maskSource: Rectangle {
@@ -169,15 +281,15 @@ MouseArea {
                 }
             }
 
-            // Shake when wrong password
+            // Shake when wrong password (triggers on every failed attempt, including consecutive ones)
             ErrorShakeAnimation {
                 id: wrongPasswordShakeAnim
                 target: passwordBox
             }
             Connections {
-                target: GlobalStates
-                function onScreenUnlockFailedChanged() {
-                    if (GlobalStates.screenUnlockFailed) wrongPasswordShakeAnim.restart();
+                target: root.context
+                function onFailed() {
+                    wrongPasswordShakeAnim.restart();
                 }
             }
 
@@ -188,8 +300,8 @@ MouseArea {
                 active: passwordBox.materialShapeChars
                 anchors {
                     fill: parent
-                    leftMargin: passwordBox.padding
-                    rightMargin: passwordBox.padding
+                    leftMargin: passwordBox.leftPadding
+                    rightMargin: passwordBox.rightPadding
                 }
                 sourceComponent: PasswordChars {
                     length: root.context.currentText.length
@@ -197,6 +309,19 @@ MouseArea {
                     selectionEnd: passwordBox.selectionEnd
                     cursorPosition: passwordBox.cursorPosition
                 }
+            }
+
+            // Inline CapsLock icon hint on right edge of password field
+            MaterialSymbol {
+                visible: root.context.capsLockOn
+                anchors {
+                    right: parent.right
+                    rightMargin: 8
+                    verticalCenter: parent.verticalCenter
+                }
+                text: "keyboard_capslock"
+                iconSize: 18
+                color: Appearance.colors.colPrimary
             }
         }
 
@@ -207,7 +332,7 @@ MouseArea {
             enabled: !root.context.unlockInProgress
             colBackgroundToggled: Appearance.colors.colPrimary
 
-            onClicked: root.context.tryUnlock()
+            onClicked: root.context.tryUnlock(root.ctrlHeld)
 
             contentItem: MaterialSymbol {
                 anchors.centerIn: parent
@@ -221,7 +346,10 @@ MouseArea {
                         return "power_settings_new";
                     } else if (root.context.targetAction === LockContext.ActionEnum.Reboot) {
                         return "restart_alt";
+                    } else if (root.context.targetAction === LockContext.ActionEnum.Logout) {
+                        return "logout";
                     }
+                    return "arrow_right_alt";
                 }
                 color: confirmButton.enabled ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtext
             }
@@ -315,6 +443,12 @@ MouseArea {
         }
 
         PasswordGuardedIconToolbarButton {
+            id: logoutButton
+            text: "logout"
+            targetAction: LockContext.ActionEnum.Logout
+        }
+
+        PasswordGuardedIconToolbarButton {
             id: powerButton
             text: "power_settings_new"
             targetAction: LockContext.ActionEnum.Poweroff
@@ -357,7 +491,6 @@ MouseArea {
         Layout.fillHeight: true
         Layout.leftMargin: 10
         Layout.rightMargin: 10
-        
 
         MaterialSymbol {
             anchors.verticalCenter: parent.verticalCenter

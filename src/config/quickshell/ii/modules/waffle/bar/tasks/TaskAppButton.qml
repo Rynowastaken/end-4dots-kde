@@ -12,7 +12,7 @@ AppButton {
 
     required property var appEntry
     readonly property bool isSeparator: appEntry.appId === "SEPARATOR"
-    property var desktopEntry: DesktopEntries.heuristicLookup(appEntry.appId)
+    property var desktopEntry: appEntry?.desktopEntry ?? AppSearch.resolveDesktopEntry(appEntry?.appId ?? "") ?? DesktopEntries.heuristicLookup(appEntry.appId)
 
     Timer {
         // Retry looking up the desktop entry if it failed (e.g. database not loaded yet)
@@ -22,11 +22,22 @@ AppButton {
         repeat: true
         onTriggered: {
             retryCount--;
-            root.desktopEntry = DesktopEntries.heuristicLookup(root.appEntry.appId);
+            root.desktopEntry = root.appEntry?.desktopEntry ?? AppSearch.resolveDesktopEntry(root.appEntry?.appId ?? "") ?? DesktopEntries.heuristicLookup(root.appEntry.appId);
         }
     }
 
-    property bool active: root.appEntry.toplevels.some(t => t.activated)
+    function launchApp() {
+        const entry = root.desktopEntry ?? root.appEntry?.desktopEntry ?? AppSearch.resolveDesktopEntry(root.appEntry?.appId ?? "") ?? DesktopEntries.heuristicLookup(root.appEntry?.appId ?? "");
+        if (entry && typeof entry.execute === "function") {
+            entry.execute();
+            return;
+        }
+        if (typeof TaskbarApps.launchApp === "function") {
+            TaskbarApps.launchApp(root.appEntry?.appId ?? "");
+        }
+    }
+
+    property bool active: root.appEntry.toplevels.some(t => Boolean(t?.activated) && !Boolean(t?.minimized))
     property bool hasWindows: appEntry.toplevels.length > 0
 
     signal hoverPreviewRequested()
@@ -36,7 +47,7 @@ AppButton {
     checked: active
     iconName: AppSearch.guessIcon(appEntry.appId)
     tryCustomIcon: false
-    
+
     onHoverTimedOut: {
         root.hoverPreviewRequested()
     }
@@ -46,16 +57,21 @@ AppButton {
         if (root.multiple) {
             root.hoverPreviewRequested()
         } else if (root.appEntry.toplevels.length === 1) {
-            root.appEntry.toplevels[0].activate()
+            const win = root.appEntry.toplevels[0];
+            if (typeof win?.activateOrMinimize === "function") {
+                win.activateOrMinimize();
+            } else if (Boolean(win?.activated) && !Boolean(win?.minimized) && typeof win?.minimize === "function") {
+                win.minimize();
+            } else {
+                win?.activate();
+            }
         } else {
-            root.desktopEntry.execute()
+            root.launchApp()
         }
     }
 
     middleClickAction: () => {
-        if (root.desktopEntry) {
-            desktopEntry.execute()
-        }
+        root.launchApp()
     }
 
     altAction: () => {
@@ -113,9 +129,7 @@ AppButton {
                 text: root.desktopEntry ? root.desktopEntry.name : StringUtils.toTitleCase(appEntry.appId),
                 monochromeIcon: false,
                 action: () => {
-                    if (root.desktopEntry) {
-                        root.desktopEntry.execute()
-                    }
+                    root.launchApp()
                 }
             },
             {

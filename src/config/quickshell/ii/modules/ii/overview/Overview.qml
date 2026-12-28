@@ -14,64 +14,66 @@ import Quickshell.Hyprland
 Scope {
     id: overviewScope
     property bool dontAutoCancelSearch: false
-    property var kwinWindows: []
-
-    Process {
-        id: preCaptureProc
-        command: ["bash", "-c", "spectacle -b -n -f -o /tmp/qs-desktop-cache.png 2>/dev/null"]
-        onRunningChanged: {
-            if (!running) {
-                GlobalStates.overviewOpen = true;
-            }
-        }
-    }
+    property double _lastToggleMs: 0
+    readonly property int toggleDebounceMs: 300
 
     function openOverview() {
-        if (!GlobalStates.overviewOpen) {
-            preCaptureProc.running = false;
-            preCaptureProc.running = true;
-        }
+        overviewScope._lastToggleMs = Date.now();
+        GlobalStates.overviewOpen = true;
+    }
+
+    function closeOverviewDebounced() {
+        overviewScope._lastToggleMs = Date.now();
+        GlobalStates.overviewOpen = false;
     }
 
     function toggleOverview() {
-        if (GlobalStates.overviewOpen) {
-            GlobalStates.overviewOpen = false;
-        } else {
-            openOverview();
-        }
-    }
-
-    Process {
-        id: kwinBridgeProcess
-        command: ["journalctl", "--user", "-u", "plasma-kwin_wayland", "-f", "-n", "0"]
-        running: true
-        stdout: SplitParser {
-            onRead: (line) => {
-                if (line.includes("QS_WINDOWS:")) {
-                    try {
-                        var jsonStr = line.split("QS_WINDOWS:")[1].trim();
-                        var parsed = JSON.parse(jsonStr);
-                        if (Array.isArray(parsed)) overviewScope.kwinWindows = parsed;
-                    } catch(e) {}
-                }
-            }
-        }
+        const now = Date.now();
+        if (now - overviewScope._lastToggleMs < overviewScope.toggleDebounceMs)
+            return;
+        overviewScope._lastToggleMs = now;
+        GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
     }
 
     PanelWindow {
         id: panelWindow
         property string searchingText: ""
+        property bool _superPressedInOverview: false
+        property bool _superInterruptedInOverview: false
         readonly property HyprlandMonitor monitor: Hyprland.monitorFor(panelWindow.screen)
-        property bool monitorIsFocused: (Hyprland.focusedMonitor?.id == monitor?.id)
+        property bool monitorIsFocused: HyprlandData.isHyprland ? (Hyprland.focusedMonitor?.id == monitor?.id) : true
         visible: GlobalStates.overviewOpen
 
         WlrLayershell.namespace: "quickshell:overview"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: GlobalStates.overviewOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.keyboardFocus: !GlobalStates.overviewOpen
+            ? WlrKeyboardFocus.None
+            : (HyprlandData.isHyprland ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive)
         color: "transparent"
 
         mask: Region {
-            item: GlobalStates.overviewOpen ? columnLayout : null
+            item: !GlobalStates.overviewOpen
+                ? null
+                : (HyprlandData.isHyprland ? columnLayout : backdropItem)
+        }
+
+        BackgroundEffect.blurRegion: Region {
+            id: overviewBlurRegion
+            regions: [
+                Region {
+                    item: (Config.options.appearance.transparency.enable && GlobalStates.overviewOpen) ? searchWidget.backgroundItem : null
+                    radius: Math.round(searchWidget.backgroundItem?.radius ?? 0)
+                },
+                Region {
+                    item: (Config.options.appearance.transparency.enable && GlobalStates.overviewOpen && overviewLoader.visible && overviewLoader.item) ? overviewLoader.item.backgroundItem : null
+                    radius: Math.round(overviewLoader.item?.backgroundItem?.radius ?? 0)
+                }
+            ]
+        }
+
+        onSearchingTextChanged: {
+            Qt.callLater(() => overviewBlurRegion.changed());
         }
 
         anchors {
@@ -80,19 +82,37 @@ Scope {
             left: true
             right: true
         }
+        margins {
+            top: (!Config.options.bar.vertical && !Config.barAtBottom(panelWindow.screen)) ? Appearance.sizes.barHeight : 0
+            bottom: (!Config.options.bar.vertical && Config.barAtBottom(panelWindow.screen)) ? Appearance.sizes.barHeight : 0
+            left: (Config.options.bar.vertical && !Config.barAtBottom(panelWindow.screen)) ? Appearance.sizes.verticalBarWidth : 0
+            right: (Config.options.bar.vertical && Config.barAtBottom(panelWindow.screen)) ? Appearance.sizes.verticalBarWidth : 0
+        }
 
         Connections {
             target: GlobalStates
             function onOverviewOpenChanged() {
                 if (!GlobalStates.overviewOpen) {
+                    panelWindow._superPressedInOverview = false;
+                    panelWindow._superInterruptedInOverview = false;
                     searchWidget.disableExpandAnimation();
                     overviewScope.dontAutoCancelSearch = false;
-                    GlobalFocusGrab.dismiss();
+                    if (HyprlandData.isHyprland) {
+                        GlobalFocusGrab.removeDismissable(panelWindow);
+                    }
                 } else {
+                    panelWindow._superPressedInOverview = false;
+                    panelWindow._superInterruptedInOverview = false;
                     if (!overviewScope.dontAutoCancelSearch) {
                         searchWidget.cancelSearch();
                     }
-                    GlobalFocusGrab.addDismissable(panelWindow);
+                    if (HyprlandData.isHyprland) {
+                        GlobalFocusGrab.addDismissable(panelWindow);
+                    }
+                    Qt.callLater(() => {
+                        searchWidget.focusSearchInput();
+                        overviewBlurRegion.changed();
+                    });
                 }
             }
         }
@@ -100,9 +120,12 @@ Scope {
         Connections {
             target: GlobalFocusGrab
             function onDismissed() {
-                GlobalStates.overviewOpen = false;
+                if (HyprlandData.isHyprland) {
+                    GlobalStates.overviewOpen = false;
+                }
             }
         }
+
         implicitWidth: columnLayout.implicitWidth
         implicitHeight: columnLayout.implicitHeight
 
@@ -111,36 +134,96 @@ Scope {
             searchWidget.focusFirstItem();
         }
 
-        Column {
-            id: columnLayout
-            visible: GlobalStates.overviewOpen
-            anchors {
-                horizontalCenter: parent.horizontalCenter
-                top: parent.top
-            }
-            spacing: -8
+        Item {
+            id: backdropItem
+            anchors.fill: parent
 
-            Keys.onPressed: event => {
-                if (event.key === Qt.Key_Escape) {
-                    GlobalStates.overviewOpen = false;
+            MouseArea {
+                anchors.fill: parent
+                enabled: GlobalStates.overviewOpen && !HyprlandData.isHyprland
+                onPressed: overviewScope.closeOverviewDebounced()
+            }
+
+            Column {
+                id: columnLayout
+                visible: GlobalStates.overviewOpen
+                anchors {
+                    horizontalCenter: parent.horizontalCenter
+                    top: parent.top
                 }
-            }
+                spacing: -8
+                property real _superWheelAccum: 0
 
-            SearchWidget {
-                id: searchWidget
-                anchors.horizontalCenter: parent.horizontalCenter
-                Synchronizer on searchingText {
-                    property alias source: panelWindow.searchingText
+                WheelHandler {
+                    acceptedModifiers: Qt.MetaModifier
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onWheel: event => {
+                        if (event.angleDelta.y === 0)
+                            return;
+                        if (panelWindow._superPressedInOverview) {
+                            panelWindow._superInterruptedInOverview = true;
+                        }
+                        columnLayout._superWheelAccum += event.angleDelta.y;
+                        if (columnLayout._superWheelAccum <= -120) {
+                            columnLayout._superWheelAccum = 0;
+                            HyprlandData.switchDesktopRelative(1);
+                        } else if (columnLayout._superWheelAccum >= 120) {
+                            columnLayout._superWheelAccum = 0;
+                            HyprlandData.switchDesktopRelative(-1);
+                        }
+                        event.accepted = true;
+                    }
                 }
-            }
 
-            Loader {
-                id: overviewLoader
-                anchors.horizontalCenter: parent.horizontalCenter
-                active: GlobalStates.overviewOpen && (Config?.options.overview.enable ?? true)
-                sourceComponent: OverviewWidget {
-                    screen: panelWindow.screen
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Escape) {
+                        overviewScope.closeOverviewDebounced();
+                        event.accepted = true;
+                        return;
+                    }
+                    if (event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R || event.key === Qt.Key_Meta) {
+                        if (!event.isAutoRepeat) {
+                            panelWindow._superPressedInOverview = true;
+                            panelWindow._superInterruptedInOverview = false;
+                        }
+                        return;
+                    }
+                    if (panelWindow._superPressedInOverview) {
+                        panelWindow._superInterruptedInOverview = true;
+                    }
+                }
+
+                Keys.onReleased: event => {
+                    if (event.key === Qt.Key_Super_L || event.key === Qt.Key_Super_R || event.key === Qt.Key_Meta) {
+                        if (!event.isAutoRepeat && panelWindow._superPressedInOverview) {
+                            const wasInterrupted = panelWindow._superInterruptedInOverview;
+                            panelWindow._superPressedInOverview = false;
+                            panelWindow._superInterruptedInOverview = false;
+                            if (!wasInterrupted && !HyprlandData.isHyprland) {
+                                overviewScope.closeOverviewDebounced();
+                                event.accepted = true;
+                            }
+                        }
+                    }
+                }
+
+                SearchWidget {
+                    id: searchWidget
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    Synchronizer on searchingText {
+                        property alias source: panelWindow.searchingText
+                    }
+                }
+
+                Loader {
+                    id: overviewLoader
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    active: GlobalStates.overviewOpen && (Config?.options.overview.enable ?? true)
                     visible: (panelWindow.searchingText == "")
+                    onLoaded: Qt.callLater(() => overviewBlurRegion.changed())
+                    sourceComponent: OverviewWidget {
+                        screen: panelWindow.screen
+                    }
                 }
             }
         }
@@ -148,7 +231,7 @@ Scope {
 
     function toggleClipboard() {
         if (GlobalStates.overviewOpen && overviewScope.dontAutoCancelSearch) {
-            GlobalStates.overviewOpen = false;
+            overviewScope.closeOverviewDebounced();
             return;
         }
         overviewScope.dontAutoCancelSearch = true;
@@ -158,7 +241,7 @@ Scope {
 
     function toggleEmojis() {
         if (GlobalStates.overviewOpen && overviewScope.dontAutoCancelSearch) {
-            GlobalStates.overviewOpen = false;
+            overviewScope.closeOverviewDebounced();
             return;
         }
         overviewScope.dontAutoCancelSearch = true;
@@ -167,15 +250,29 @@ Scope {
     }
 
     IpcHandler {
-        target: "overviewWorkspaces"
+        target: "overview"
 
-        function toggle() {
+        function toggle(): void {
             toggleOverview();
         }
-        function close() {
-            GlobalStates.overviewOpen = false;
+        function close(): void {
+            closeOverviewDebounced();
         }
-        function open() {
+        function open(): void {
+            openOverview();
+        }
+    }
+
+    IpcHandler {
+        target: "overviewWorkspaces"
+
+        function toggle(): void {
+            toggleOverview();
+        }
+        function close(): void {
+            closeOverviewDebounced();
+        }
+        function open(): void {
             openOverview();
         }
     }
@@ -183,23 +280,30 @@ Scope {
     IpcHandler {
         target: "search"
 
-        function toggle() {
+        // Called when Super is tapped
+        function toggle(): void {
+            if (Config.options.launcher.superOpensAppMenu && Config.options.dock.enable && !GlobalStates.overviewOpen)
+                GlobalStates.appMenuToggleRequested();
+            else
+                toggleOverview();
+        }
+        function workspacesToggle(): void {
             toggleOverview();
         }
-        function workspacesToggle() {
-            toggleOverview();
+        function close(): void {
+            closeOverviewDebounced();
         }
-        function close() {
-            GlobalStates.overviewOpen = false;
-        }
-        function open() {
+        function open(): void {
             openOverview();
         }
-        function toggleReleaseInterrupt() {
+        function toggleReleaseInterrupt(): void {
             GlobalStates.superReleaseMightTrigger = false;
         }
-        function clipboardToggle() {
+        function clipboardToggle(): void {
             overviewScope.toggleClipboard();
+        }
+        function emojiToggle(): void {
+            overviewScope.toggleEmojis();
         }
     }
 
@@ -216,7 +320,7 @@ Scope {
         description: "Closes overview on press"
 
         onPressed: {
-            GlobalStates.overviewOpen = false;
+            closeOverviewDebounced();
         }
     }
     GlobalShortcut {

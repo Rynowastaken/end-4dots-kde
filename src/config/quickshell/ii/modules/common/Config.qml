@@ -13,6 +13,12 @@ Singleton {
     property int readWriteDelay: 50 // milliseconds
     property bool blockWrites: false
 
+    // Whether the bar is at the bottom (or right, if vertical) of the given screen
+    function barAtBottom(screen): bool {
+        const opposite = root.options.bar.oppositeSideScreens.includes(screen?.name ?? "");
+        return root.options.bar.bottom !== opposite;
+    }
+
     function setNestedValue(nestedKey, value) {
         let keys = nestedKey.split(".");
         let obj = root.options;
@@ -177,6 +183,7 @@ Singleton {
             }
 
             property JsonObject background: JsonObject {
+                property bool enable: false // Disabled by default on KDE Plasma hybrid so Plasma desktop (wallpaper, icons, widgets, right-click) is exposed
                 property JsonObject widgets: JsonObject {
                     property JsonObject clock: JsonObject {
                         property bool enable: true
@@ -250,12 +257,14 @@ Singleton {
                 }
                 property bool bottom: false // Instead of top
                 property int cornerStyle: 0 // 0: Hug | 1: Float | 2: Plain rectangle
+                property bool floatWindowGap: true // Leave a gap around maximized windows when the bar is vertical and cornerStyle == 1 (Float)
                 property bool floatStyleShadow: true // Show shadow behind bar when cornerStyle == 1 (Float)
                 property bool borderless: false // true for no grouping of items
                 property string topLeftIcon: "spark" // Options: "distro" or any icon name in ~/.config/quickshell/ii/assets/icons
                 property bool showBackground: true
                 property bool verbose: true
                 property bool vertical: false
+                property int verticalWidth: 38 // Width of the bar when vertical, in px (26-60). Contents shrink below 38
                 property JsonObject resources: JsonObject {
                     property bool alwaysShowSwap: true
                     property bool alwaysShowCpu: true
@@ -263,6 +272,7 @@ Singleton {
                     property int swapWarningThreshold: 85
                     property int cpuWarningThreshold: 90
                 }
+                property list<string> oppositeSideScreens: [] // Names of screens where the bar goes on the opposite side, like "HDMI-A-1"
                 property list<string> screenList: [] // List of names, like "eDP-1", find out with 'hyprctl monitors' command
                 property JsonObject utilButtons: JsonObject {
                     property bool showScreenSnip: true
@@ -371,6 +381,7 @@ Singleton {
             }
 
             property JsonObject launcher: JsonObject {
+                property bool superOpensAppMenu: true // Tapping Super opens the dock's app menu instead of the search/overview
                 property list<string> pinnedApps: [ "org.kde.dolphin", "kitty", "cmake-gui"]
             }
 

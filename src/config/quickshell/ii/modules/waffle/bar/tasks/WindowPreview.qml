@@ -19,8 +19,18 @@ Button {
     padding: 5
     Layout.fillHeight: true
 
+    signal activated()
+
+    readonly property bool isKdeProxy: Boolean(toplevel?.isKdeProxy ?? toplevel?.isKwinWrapper ?? false)
+    readonly property var captureTarget: toplevel?.waylandToplevel ?? toplevel?.captureSource ?? (!isKdeProxy ? toplevel : null)
+    readonly property bool hasLivePreview: Boolean(captureTarget) && Boolean(screencopyLoader.item?.hasContent) && (screencopyLoader.item?.width ?? 0) > 1 && (screencopyLoader.item?.height ?? 0) > 1
+    readonly property bool isActive: Boolean(toplevel?.activated) && !Boolean(toplevel?.minimized)
+    readonly property bool isMinimized: Boolean(toplevel?.minimized)
+    readonly property string stateLabel: isMinimized ? "Minimized" : (isActive ? "Active" : "")
+
     onClicked: {
-        root.toplevel.activate(); // TODO: make this work with those who disable focus on activate because telegram is abusive
+        root.toplevel?.activate();
+        root.activated();
     }
 
     background: Rectangle {
@@ -47,7 +57,7 @@ Button {
                 id: appIcon
                 Layout.leftMargin: Looks.radius.large - root.padding + 2
                 Layout.alignment: Qt.AlignVCenter
-                iconName: AppSearch.guessIcon(root.toplevel.appId)
+                iconName: AppSearch.guessIcon(root.toplevel?.appId ?? "")
                 implicitSize: 16
             }
 
@@ -59,7 +69,7 @@ Button {
                 WText {
                     id: appTitleText
                     anchors.fill: parent
-                    text: root.toplevel.title
+                    text: root.toplevel?.title || root.toplevel?.appId || ""
                     elide: Text.ElideRight
                     font.pixelSize: Looks.font.pixelSize.large
                     font.weight: Looks.font.weight.thin
@@ -77,16 +87,52 @@ Button {
             Layout.fillHeight: true
             Layout.margins: Looks.radius.large - root.padding
             Layout.topMargin: 0
-            implicitWidth: Math.max(screencopyView.implicitWidth, 80)
-            implicitHeight: screencopyView.implicitHeight
+            implicitWidth: root.hasLivePreview ? Math.max(screencopyLoader.item?.implicitWidth ?? 0, 120) : root.previewWidthConstraint
+            implicitHeight: root.hasLivePreview ? (screencopyLoader.item?.implicitHeight ?? root.previewHeightConstraint) : root.previewHeightConstraint
 
-            ScreencopyView {
-                id: screencopyView
+            // Clean fallback card when ScreencopyView cannot capture a frame on KDE Wayland
+            Rectangle {
+                anchors.fill: parent
+                visible: !root.hasLivePreview
+                radius: Looks.radius.medium
+                color: Looks.colors.bg2
+                border.width: root.isActive ? 1.5 : 1
+                border.color: root.isActive ? Looks.colors.accent : ColorUtils.transparentize(Looks.colors.fg1, 0.85)
+
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    WAppIcon {
+                        Layout.alignment: Qt.AlignHCenter
+                        iconName: AppSearch.guessIcon(root.toplevel?.appId ?? "")
+                        implicitSize: 38
+                        opacity: root.isMinimized ? 0.55 : 0.95
+                    }
+
+                    WText {
+                        visible: root.stateLabel.length > 0
+                        Layout.alignment: Qt.AlignHCenter
+                        text: root.stateLabel
+                        font.pixelSize: Looks.font.pixelSize.small
+                        color: root.isActive ? Looks.colors.accent : Looks.colors.fg1
+                        opacity: root.isActive ? 1.0 : 0.7
+                    }
+                }
+            }
+
+            Loader {
+                id: screencopyLoader
+                active: root.visible && root.captureTarget !== null
+                visible: root.hasLivePreview
                 anchors.centerIn: parent
-                captureSource: root.toplevel
-                live: true
-                paintCursor: true
-                constraintSize: Qt.size(root.previewWidthConstraint, root.previewHeightConstraint)
+                sourceComponent: ScreencopyView {
+                    id: screencopyView
+                    captureSource: root.captureTarget
+                    live: true
+                    paintCursor: true
+                    constraintSize: Qt.size(root.previewWidthConstraint, root.previewHeightConstraint)
+                }
             }
         }
     }
@@ -98,7 +144,7 @@ Button {
         implicitWidth: 30
         radius: Looks.radius.large - root.padding
         onClicked: {
-            root.toplevel.close();
+            root.toplevel?.close();
         }
     }
 }

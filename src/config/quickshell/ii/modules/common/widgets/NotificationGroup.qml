@@ -78,6 +78,16 @@ MouseArea { // Notification group area
         root.expanded = !root.expanded;
     }
 
+    function activateAt(mouseY) {
+        let notif = root.notifications[root.notificationCount - 1]; // Newest
+        if (root.multipleNotifications) {
+            const y = dragManager.mapToItem(notificationsColumn.contentItem, 0, mouseY).y;
+            notif = notificationsColumn.itemAt(notificationsColumn.width / 2, y)?.notificationObject ?? notif;
+        }
+        if (notif && !Notifications.activateNotification(notif.notificationId))
+            root.toggleExpanded();
+    }
+
     DragManager { // Drag manager
         id: dragManager
         anchors.fill: parent
@@ -93,6 +103,8 @@ MouseArea { // Notification group area
         onClicked: (mouse) => {
             if (mouse.button === Qt.MiddleButton) 
                 root.destroyWithAnimation();
+            else if (mouse.button === Qt.LeftButton && !dragManager.movedSincePress)
+                root.activateAt(mouse.y);
         }
 
         onDraggingChanged: () => {

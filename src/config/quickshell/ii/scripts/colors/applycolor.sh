@@ -9,8 +9,20 @@ CACHE_DIR="$XDG_CACHE_HOME/quickshell"
 STATE_DIR="$XDG_STATE_HOME/quickshell"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-term_alpha=100 #Set this to < 100 make all your terminals transparent
-# sleep 0 # idk i wanted some delay or colors dont get applied properly
+MODE_ARG="auto"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --mode)
+      MODE_ARG="${2:-auto}"
+      shift 2
+      ;;
+    *)
+      shift
+      ;;
+  esac
+done
+
+term_alpha=100 # Set this to < 100 to make terminals transparent
 if [ ! -d "$STATE_DIR"/user/generated ]; then
   mkdir -p "$STATE_DIR"/user/generated
 fi
@@ -21,43 +33,36 @@ colorstrings=''
 colorlist=()
 colorvalues=()
 
-colornames=$(cat $STATE_DIR/user/generated/material_colors.scss | cut -d: -f1)
-colorstrings=$(cat $STATE_DIR/user/generated/material_colors.scss | cut -d: -f2 | cut -d ' ' -f2 | cut -d ";" -f1)
-IFS=$'\n'
-colorlist=($colornames)     # Array of color names
-colorvalues=($colorstrings) # Array of color values
+if [ -f "$STATE_DIR/user/generated/material_colors.scss" ]; then
+  colornames=$(cut -d: -f1 "$STATE_DIR/user/generated/material_colors.scss")
+  colorstrings=$(cut -d: -f2 "$STATE_DIR/user/generated/material_colors.scss" | cut -d ' ' -f2 | cut -d ";" -f1)
+  IFS=$'\n'
+  colorlist=($colornames)
+  colorvalues=($colorstrings)
+fi
 
-apply_kitty() {  
-  # Check if terminal escape sequence template exists
-  if [ ! -f "$SCRIPT_DIR/terminal/kitty-theme.conf" ]; then
-    echo "Template file not found for Kitty theme. Skipping that."
+apply_kitty() {
+  if [ ! -f "$SCRIPT_DIR/terminal/kitty-theme.conf" ] || [ ${#colorlist[@]} -eq 0 ]; then
     return
   fi
-  # Copy template
   mkdir -p "$STATE_DIR"/user/generated/terminal
   cp "$SCRIPT_DIR/terminal/kitty-theme.conf" "$STATE_DIR"/user/generated/terminal/kitty-theme.conf
-  # Apply colors
   for i in "${!colorlist[@]}"; do
     sed -i "s/${colorlist[$i]} #/${colorvalues[$i]#\#}/g" "$STATE_DIR"/user/generated/terminal/kitty-theme.conf
   done
 
-  # Reload
   if ! pgrep -f kitty >/dev/null; then
     return
   fi
-  kill -SIGUSR1 $(pidof kitty)
+  kill -SIGUSR1 $(pidof kitty) 2>/dev/null || true
 }
 
 apply_anyterm() {
-  # Check if terminal escape sequence template exists
-  if [ ! -f "$SCRIPT_DIR/terminal/sequences.txt" ]; then
-    echo "Template file not found for Terminal. Skipping that."
+  if [ ! -f "$SCRIPT_DIR/terminal/sequences.txt" ] || [ ${#colorlist[@]} -eq 0 ]; then
     return
   fi
-  # Copy template
   mkdir -p "$STATE_DIR"/user/generated/terminal
   cp "$SCRIPT_DIR/terminal/sequences.txt" "$STATE_DIR"/user/generated/terminal/sequences.txt
-  # Apply colors
   for i in "${!colorlist[@]}"; do
     sed -i "s/${colorlist[$i]} #/${colorvalues[$i]#\#}/g" "$STATE_DIR"/user/generated/terminal/sequences.txt
   done
@@ -69,7 +74,7 @@ apply_anyterm() {
       local pts_num="${file#/dev/pts/}"
       if ps -t "$pts_num" -o comm= 2>/dev/null | grep -qE '^(bash|zsh|fish|sh|dash|mksh|tcsh|csh|ksh)$'; then
         {
-        cat "$STATE_DIR"/user/generated/terminal/sequences.txt >"$file"
+          cat "$STATE_DIR"/user/generated/terminal/sequences.txt >"$file"
         } & disown || true
       fi
     fi
@@ -77,8 +82,7 @@ apply_anyterm() {
 }
 
 apply_konsole() {
-  if [ ! -f "$SCRIPT_DIR/terminal/konsole-theme.colorscheme" ]; then
-    echo "Template file not found for Konsole theme. Skipping that."
+  if [ ! -f "$SCRIPT_DIR/terminal/konsole-theme.colorscheme" ] || [ ${#colorlist[@]} -eq 0 ]; then
     return
   fi
 
@@ -87,7 +91,6 @@ apply_konsole() {
   local target_file="$target_dir/MaterialYou.colorscheme"
   cp "$SCRIPT_DIR/terminal/konsole-theme.colorscheme" "$target_file"
 
-  # Convert hex to RGB and apply
   for i in "${!colorlist[@]}"; do
     local hex="${colorvalues[$i]#\#}"
     local r=$((16#${hex:0:2}))
@@ -103,16 +106,29 @@ apply_term() {
   apply_konsole &
 }
 
-# Check if terminal theming is enabled in config
+apply_system_theme() {
+  if [ ! -f "$SCRIPT_DIR/sync_system_theme.py" ]; then
+    return
+  fi
+  local extra_args=(--mode "$MODE_ARG")
+  if [ -f "$CONFIG_FILE" ]; then
+    local enable_qt_apps
+    enable_qt_apps=$(jq -r '.appearance.wallpaperTheming.enableQtApps' "$CONFIG_FILE" 2>/dev/null)
+    if [ "$enable_qt_apps" = "false" ]; then
+      extra_args+=(--skip-kde --skip-kvantum --skip-qtct)
+    fi
+  fi
+  python3 "$SCRIPT_DIR/sync_system_theme.py" "${extra_args[@]}"
+}
+
 CONFIG_FILE="$XDG_CONFIG_HOME/illogical-impulse/config.json"
 if [ -f "$CONFIG_FILE" ]; then
-  enable_terminal=$(jq -r '.appearance.wallpaperTheming.enableTerminal' "$CONFIG_FILE")
+  enable_terminal=$(jq -r '.appearance.wallpaperTheming.enableTerminal' "$CONFIG_FILE" 2>/dev/null)
   if [ "$enable_terminal" = "true" ]; then
     apply_term &
   fi
 else
-  echo "Config file not found at $CONFIG_FILE. Applying terminal theming by default."
   apply_term &
 fi
 
-# apply_qt & # Qt theming is already handled by kde-material-colors
+apply_system_theme &

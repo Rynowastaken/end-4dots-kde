@@ -98,6 +98,11 @@ Scope { // Scope
 
             exclusionMode: ExclusionMode.Normal
             exclusiveZone: root.pin ? sidebarWidth : 0
+            margins { // Ignore the gap that is meant for windows
+                top: root.pin ? 0 : -GlobalStates.windowGapOn(panelWindow.screen)
+                left: root.pin ? 0 : -GlobalStates.windowGapOn(panelWindow.screen)
+                bottom: root.pin ? 0 : -GlobalStates.windowGapOn(panelWindow.screen)
+            }
             implicitWidth: Appearance.sizes.sidebarWidthExtended + Appearance.sizes.elevationMargin
             WlrLayershell.namespace: "quickshell:sidebarLeft"
             // Hyprland 0.49: OnDemand is Exclusive, Exclusive just breaks click-outside-to-close
@@ -112,6 +117,11 @@ Scope { // Scope
 
             mask: Region {
                 item: sidebarLeftBackground
+            }
+
+            BackgroundEffect.blurRegion: Region {
+                item: (Config.options.appearance.transparency.enable && panelWindow.visible) ? sidebarLeftBackground : null
+                radius: sidebarLeftBackground.radius
             }
 
             onVisibleChanged: {
@@ -213,6 +223,10 @@ Scope { // Scope
 
         function open(): void {
             GlobalStates.sidebarLeftOpen = true
+        }
+
+        function toggleDetach(): void {
+            root.toggleDetach()
         }
     }
 

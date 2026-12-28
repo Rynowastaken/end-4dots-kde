@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import Qt.labs.synchronizer
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -14,6 +13,7 @@ import qs.modules.common.functions
 
 Item { // Wrapper
     id: root
+    readonly property alias backgroundItem: searchWidgetContent
 
     readonly property string xdgConfigHome: Directories.config
     readonly property int typingDebounceInterval: 200
@@ -21,6 +21,7 @@ Item { // Wrapper
 
     property string searchingText: LauncherSearch.query
     property bool showResults: searchingText != ""
+    property bool hasResults: showResults && appResults.count > 0
     implicitWidth: searchWidgetContent.implicitWidth + Appearance.sizes.elevationMargin * 2
     implicitHeight: searchWidgetContent.implicitHeight + searchBar.verticalPadding * 2 + Appearance.sizes.elevationMargin * 2
 
@@ -115,7 +116,7 @@ Item { // Wrapper
 
         Behavior on implicitHeight {
             id: searchHeightBehavior
-            enabled: GlobalStates.overviewOpen && root.showResults
+            enabled: GlobalStates.overviewOpen && root.hasResults
             animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
         }
 
@@ -126,16 +127,6 @@ Item { // Wrapper
                 horizontalCenter: parent.horizontalCenter
             }
             spacing: 0
-
-            // clip: true
-            layer.enabled: true
-            layer.effect: OpacityMask {
-                maskSource: Rectangle {
-                    width: searchWidgetContent.width
-                    height: searchWidgetContent.width
-                    radius: searchWidgetContent.radius
-                }
-            }
 
             SearchBar {
                 id: searchBar
@@ -148,11 +139,22 @@ Item { // Wrapper
                 Synchronizer on searchingText {
                     property alias source: root.searchingText
                 }
+                onAccepted: {
+                    if (appResults.count > 0) {
+                        let firstItem = appResults.itemAtIndex(0);
+                        if (firstItem && firstItem.clicked) {
+                            firstItem.clicked();
+                        } else if (LauncherSearch.results.length > 0 && LauncherSearch.results[0].execute) {
+                            GlobalStates.overviewOpen = false;
+                            LauncherSearch.results[0].execute();
+                        }
+                    }
+                }
             }
 
             Rectangle {
                 // Separator
-                visible: root.showResults
+                visible: root.hasResults
                 Layout.fillWidth: true
                 height: 1
                 color: Appearance.colors.colOutlineVariant
@@ -160,9 +162,10 @@ Item { // Wrapper
 
             ListView { // App results
                 id: appResults
-                visible: root.showResults
+                visible: root.hasResults
                 Layout.fillWidth: true
-                implicitHeight: Math.min(600, appResults.contentHeight + topMargin + bottomMargin)
+                Layout.preferredHeight: root.hasResults ? Math.min(600, appResults.contentHeight + topMargin + bottomMargin) : 0
+                implicitHeight: root.hasResults ? Math.min(600, appResults.contentHeight + topMargin + bottomMargin) : 0
                 clip: true
                 topMargin: 10
                 bottomMargin: 10
@@ -173,6 +176,12 @@ Item { // Wrapper
                 onFocusChanged: {
                     if (focus)
                         appResults.currentIndex = 1;
+                }
+
+                Component.onCompleted: {
+                    if (LauncherSearch.results && LauncherSearch.results.length > 0) {
+                        resultModel.values = LauncherSearch.results.slice(0, root.typingResultLimit);
+                    }
                 }
 
                 Connections {
@@ -194,7 +203,7 @@ Item { // Wrapper
                 Connections {
                     target: LauncherSearch
                     function onResultsChanged() {
-                        resultModel.values = LauncherSearch.results.slice(0, root.typingResultLimit);
+                        resultModel.values = (LauncherSearch.results ?? []).slice(0, root.typingResultLimit);
                         root.focusFirstItem();
                         debounceTimer.restart();
                     }

@@ -31,10 +31,38 @@ Singleton {
     property bool wallpaperSelectorOpen: false
     property bool workspaceShowNumbers: false
 
+    signal appMenuToggleRequested() // Handled by the dock, which owns the app menus
+
+    // Space kept free around maximized windows on a screen, so that they float like the bar does.
+    // The shell's own panels that respect reserved space should cancel it with a negative margin.
+    readonly property bool windowGapEnabled: Config.options.bar.vertical && Config.options.bar.cornerStyle == 1 && Config.options.bar.floatWindowGap
+    function windowGapOn(screen): real {
+        const list = Config.options.bar.screenList;
+        const hasBar = root.barOpen && (list.length === 0 || list.includes(screen?.name ?? ""));
+        return root.windowGapEnabled && hasBar ? Appearance.sizes.hyprlandGapsOut : 0;
+    }
+
     onSidebarRightOpenChanged: {
         if (GlobalStates.sidebarRightOpen) {
             Notifications.timeoutAll();
             Notifications.markAllRead();
+        }
+    }
+
+    IpcHandler {
+        target: "super"
+
+        function press(): void {
+            root.superReleaseMightTrigger = true;
+            root.superDown = true;
+        }
+
+        function release(): void {
+            root.superDown = false;
+        }
+
+        function interrupt(): void {
+            root.superReleaseMightTrigger = false;
         }
     }
 

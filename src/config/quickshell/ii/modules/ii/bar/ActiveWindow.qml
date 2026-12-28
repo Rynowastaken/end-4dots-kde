@@ -6,39 +6,28 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
-import Quickshell.Io
 
 Item {
     id: root
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(root.QsWindow.window?.screen)
     readonly property Toplevel activeWindow: ToplevelManager.activeToplevel
-    property int effectiveActiveWorkspaceId: 1
-    
-    Process {
-        id: kwinDesktopPollerInit
-        running: true
-        command: ["qdbus6", "org.kde.KWin", "/KWin", "currentDesktop"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var val = parseInt(text.trim());
-                if (!isNaN(val)) effectiveActiveWorkspaceId = val;
-            }
+    readonly property int effectiveActiveWorkspaceId: HyprlandData.isHyprland
+        ? (monitor?.activeWorkspace?.id ?? 1)
+        : (HyprlandData.activeWorkspace?.id ?? HyprlandData.kwinCurrentDesktop ?? 1)
+
+    readonly property var activeKdeWindow: {
+        if (HyprlandData.isHyprland) return null;
+        const wins = HyprlandData.windowList || [];
+        for (let i = 0; i < wins.length; ++i) {
+            if (wins[i] && wins[i].activated && !wins[i].minimized) return wins[i];
         }
+        return null;
     }
 
-    // Listen to KWin's VirtualDesktopManager signals
-    Process {
-        id: kwinDesktopListener
-        running: true
-        command: ["dbus-monitor", "type='signal',interface='org.kde.KWin.VirtualDesktopManager',member='currentChanged'"]
-        stdout: StdioCollector {
-            waitForEnd: false
-            onDataChanged: {
-                // When output changes, just re-poll to get the correct int index since we only get the UUID from the signal
-                kwinDesktopPollerInit.running = true;
-            }
-        }
-    }
+    property bool focusingThisMonitor: HyprlandData.isHyprland
+        ? (HyprlandData.activeWorkspace?.monitor == monitor?.name)
+        : true
+    property var biggestWindow: HyprlandData.biggestWindowForWorkspace(effectiveActiveWorkspaceId)
 
     implicitWidth: colLayout.implicitWidth
 
@@ -55,7 +44,17 @@ Item {
             font.pixelSize: Appearance.font.pixelSize.smaller
             color: Appearance.colors.colSubtext
             elide: Text.ElideRight
-            text: Translation.tr("Desktop")
+            text: {
+                if (!HyprlandData.isHyprland) {
+                    return root.activeKdeWindow?.class
+                        || root.activeKdeWindow?.initialClass
+                        || root.biggestWindow?.class
+                        || Translation.tr("Desktop");
+                }
+                return (root.focusingThisMonitor && root.activeWindow?.activated && root.biggestWindow)
+                    ? root.activeWindow?.appId
+                    : (root.biggestWindow?.class ?? Translation.tr("Desktop"));
+            }
         }
 
         StyledText {
@@ -63,9 +62,16 @@ Item {
             font.pixelSize: Appearance.font.pixelSize.small
             color: Appearance.colors.colOnLayer0
             elide: Text.ElideRight
-            text: `${Translation.tr("Workspace")} ${effectiveActiveWorkspaceId}`
+            text: {
+                if (!HyprlandData.isHyprland) {
+                    return root.activeKdeWindow?.title
+                        || root.biggestWindow?.title
+                        || `${Translation.tr("Workspace")} ${root.effectiveActiveWorkspaceId}`;
+                }
+                return (root.focusingThisMonitor && root.activeWindow?.activated && root.biggestWindow)
+                    ? root.activeWindow?.title
+                    : (root.biggestWindow?.title ?? `${Translation.tr("Workspace")} ${root.effectiveActiveWorkspaceId}`);
+            }
         }
-
     }
-
 }

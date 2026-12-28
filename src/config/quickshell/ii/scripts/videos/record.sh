@@ -1,22 +1,53 @@
 #!/usr/bin/env bash
+set -u
 
-# Check if spectacle is already recording
-if qdbus6 org.kde.Spectacle / org.kde.Spectacle.isRecording | grep -q true; then
-    notify-send "Recording Stopped" "Stopped" -a 'Recorder' &
-    qdbus6 org.kde.Spectacle / org.kde.Spectacle.StopRecording
-    exit 0
+# Stop an active Spectacle recording if the D-Bus toggle is available
+if command -v qdbus6 >/dev/null 2>&1; then
+    if qdbus6 org.kde.Spectacle / org.kde.Spectacle.isRecording 2>/dev/null | grep -qi true; then
+        notify-send "Recording Stopped" "Stopped" -a "Recorder" >/dev/null 2>&1 &
+        qdbus6 org.kde.Spectacle / org.kde.Spectacle.StopRecording >/dev/null 2>&1 || true
+        exit 0
+    fi
 fi
 
-FULLSCREEN_FLAG=0
-for ((i=0;i<${#@};i++)); do
-    if [[ "${!i}" == "--fullscreen" ]]; then
-        FULLSCREEN_FLAG=1
-    fi
+MODE="region"
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --fullscreen|--screen)
+            MODE="screen"
+            shift
+            ;;
+        --window)
+            MODE="window"
+            shift
+            ;;
+        --region)
+            # Spectacle -R r does not accept explicit coordinates; consume optional value if passed
+            MODE="region"
+            if [[ $# -ge 2 && "${2}" != --* ]]; then
+                shift 2
+            else
+                shift
+            fi
+            ;;
+        --sound)
+            # Spectacle controls audio capture via its own recording settings
+            shift
+            ;;
+        *)
+            shift
+            ;;
+    esac
 done
 
-if [[ $FULLSCREEN_FLAG -eq 1 ]]; then
-    spectacle -R s &
-else
-    # Spectacle requires interactive selection for regions, so we ignore the --region arg from Quickshell
-    spectacle -R r &
-fi
+case "$MODE" in
+    screen)
+        nohup spectacle -R s >/dev/null 2>&1 &
+        ;;
+    window)
+        nohup spectacle -R w >/dev/null 2>&1 &
+        ;;
+    *)
+        nohup spectacle -R r >/dev/null 2>&1 &
+        ;;
+esac

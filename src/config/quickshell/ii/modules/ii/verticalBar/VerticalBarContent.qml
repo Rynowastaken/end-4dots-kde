@@ -13,12 +13,15 @@ import qs.modules.ii.bar as Bar
 Item { // Bar content region
     id: root
 
+    readonly property alias backgroundItem: barBackground
+    property int cornerStyle: Config.options.bar.cornerStyle
     property var screen: root.QsWindow.window?.screen
+    readonly property real contentScale: Appearance.sizes.verticalBarContentScale
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
 
     component HorizontalBarSeparator: Rectangle {
-        Layout.leftMargin: Appearance.sizes.baseBarHeight / 3
-        Layout.rightMargin: Appearance.sizes.baseBarHeight / 3
+        Layout.leftMargin: Appearance.sizes.baseBarHeight / 3 * root.contentScale
+        Layout.rightMargin: Appearance.sizes.baseBarHeight / 3 * root.contentScale
         Layout.fillWidth: true
         implicitHeight: 1
         color: Appearance.colors.colOutlineVariant
@@ -26,7 +29,7 @@ Item { // Bar content region
 
     // Background shadow
     Loader {
-        active: Config.options.bar.showBackground && Config.options.bar.cornerStyle == 1
+        active: Config.options.bar.showBackground && root.cornerStyle == 1
         anchors.fill: barBackground
         sourceComponent: StyledRectangularShadow {
             anchors.fill: undefined // The loader's anchors act on this, and this should not have any anchor
@@ -38,21 +41,29 @@ Item { // Bar content region
         id: barBackground
         anchors {
             fill: parent
-            margins: Config.options.bar.cornerStyle == 1 ? (Appearance.sizes.hyprlandGapsOut) : 0 // idk why but +1 is needed
+            margins: root.cornerStyle == 1 ? (Appearance.sizes.hyprlandGapsOut) : 0 // idk why but +1 is needed
         }
         color: Config.options.bar.showBackground ? Appearance.colors.colLayer0 : "transparent"
-        radius: Config.options.bar.cornerStyle == 1 ? Appearance.rounding.windowRounding : 0
-        border.width: Config.options.bar.cornerStyle == 1 ? 1 : 0
+        radius: root.cornerStyle == 1 ? Appearance.rounding.windowRounding : 0
+        border.width: root.cornerStyle == 1 ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
+
+        Behavior on anchors.margins {
+            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+        }
+        Behavior on radius {
+            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+        }
     }
 
     FocusedScrollMouseArea { // Top section | scroll to change brightness
         id: barTopSectionMouseArea
         anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
         implicitHeight: topSectionColumnLayout.implicitHeight
         implicitWidth: Appearance.sizes.baseVerticalBarWidth
         height: (root.height - middleSection.height) / 2
-        width: Appearance.sizes.verticalBarWidth
 
         onScrollDown: Brightness.decreaseBrightness()
         onScrollUp: Brightness.increaseBrightness()
@@ -68,6 +79,7 @@ Item { // Bar content region
             spacing: 10
 
             Bar.LeftSidebarButton { // Left sidebar button
+                contentScale: root.contentScale
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: (Appearance.sizes.baseVerticalBarWidth - implicitWidth) / 2 + Appearance.sizes.hyprlandGapsOut
                 colBackground: barTopSectionMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
@@ -112,6 +124,7 @@ Item { // Bar content region
 
             Bar.Workspaces {
                 id: workspacesWidget
+                contentScale: root.contentScale
                 vertical: true
                 MouseArea {
                     // Right-click to toggle overview
@@ -184,10 +197,11 @@ Item { // Bar content region
             }
 
             Bar.SysTray {
+                contentScale: root.contentScale
                 vertical: true
                 Layout.fillWidth: true
                 Layout.fillHeight: false
-                invertSide: Config?.options.bar.bottom
+                invertSide: Config.barAtBottom(root.screen)
             }
 
             RippleButton { // Right sidebar button
@@ -198,7 +212,7 @@ Item { // Bar content region
                 Layout.fillHeight: false
 
                 implicitHeight: indicatorsColumnLayout.implicitHeight + 4 * 2
-                implicitWidth: indicatorsColumnLayout.implicitWidth + 6 * 2
+                implicitWidth: indicatorsColumnLayout.implicitWidth + 6 * 2 * root.contentScale
 
                 buttonRadius: Appearance.rounding.full
                 colBackground: barBottomSectionMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
@@ -221,7 +235,7 @@ Item { // Bar content region
                 ColumnLayout {
                     id: indicatorsColumnLayout
                     anchors.centerIn: parent
-                    property real realSpacing: 6
+                    property real realSpacing: 6 * root.contentScale
                     spacing: 0
 
                     Revealer {
@@ -234,7 +248,7 @@ Item { // Bar content region
                         }
                         MaterialSymbol {
                             text: "volume_off"
-                            iconSize: Appearance.font.pixelSize.larger
+                            iconSize: Math.round(Appearance.font.pixelSize.larger * root.contentScale)
                             color: rightSidebarButton.colText
                         }
                     }
@@ -248,11 +262,12 @@ Item { // Bar content region
                         }
                         MaterialSymbol {
                             text: "mic_off"
-                            iconSize: Appearance.font.pixelSize.larger
+                            iconSize: Math.round(Appearance.font.pixelSize.larger * root.contentScale)
                             color: rightSidebarButton.colText
                         }
                     }
                     Bar.HyprlandXkbIndicator {
+                        contentScale: root.contentScale
                         vertical: true
                         Layout.alignment: Qt.AlignHCenter
                         Layout.bottomMargin: indicatorsColumnLayout.realSpacing
@@ -270,18 +285,19 @@ Item { // Bar content region
                         }
                         Bar.NotificationUnreadCount {
                             id: notificationUnreadCount
+                            contentScale: root.contentScale
                         }
                     }
                     MaterialSymbol {
                         text: Network.materialSymbol
-                        iconSize: Appearance.font.pixelSize.larger
+                        iconSize: Math.round(Appearance.font.pixelSize.larger * root.contentScale)
                         color: rightSidebarButton.colText
                     }
                     MaterialSymbol {
                         Layout.topMargin: indicatorsColumnLayout.realSpacing
                         visible: BluetoothStatus.available
                         text: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
-                        iconSize: Appearance.font.pixelSize.larger
+                        iconSize: Math.round(Appearance.font.pixelSize.larger * root.contentScale)
                         color: rightSidebarButton.colText
                     }
                 }

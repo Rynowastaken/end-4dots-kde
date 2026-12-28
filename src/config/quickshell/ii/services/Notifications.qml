@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import qs.modules.common
+import qs.modules.common.functions
 import qs
 import QtQuick
 import Quickshell
@@ -28,6 +29,8 @@ Singleton {
         property bool isTransient: notification?.hints.transient ?? false
         property string appIcon: notification?.appIcon ?? ""
         property string appName: notification?.appName ?? ""
+        property string desktopEntry: notification?.desktopEntry ?? ""
+        property string captureFile: "" // Screenshot to open on click, see captureFileFor()
         property string body: notification?.body ?? ""
         property string image: notification?.image ?? ""
         property string summary: notification?.summary ?? ""
@@ -48,6 +51,8 @@ Singleton {
             "actions": notif.actions,
             "appIcon": notif.appIcon,
             "appName": notif.appName,
+            "desktopEntry": notif.desktopEntry,
+            "captureFile": notif.captureFile,
             "body": notif.body,
             "image": notif.image,
             "summary": notif.summary,
@@ -164,6 +169,7 @@ Singleton {
             const newNotifObject = notifComponent.createObject(root, {
                 "notificationId": notification.id + root.idOffset,
                 "notification": notification,
+                "captureFile": root.captureFileFor(notification, notification.id + root.idOffset),
                 "time": Date.now(),
             });
 			root.list = [...root.list, newNotifObject];
@@ -252,6 +258,111 @@ Singleton {
         root.discardNotification(id);
     }
 
+    function windowsForApp(appIds) {
+        return TaskbarApps.kdeWindows.filter((win) =>
+            TaskbarApps.candidateListForWindow(win).some((winAppId) =>
+                appIds.some((appId) => TaskbarApps.matchesAppId(winAppId, appId))));
+    }
+
+    function raiseAppWindow(appIds) {
+        const windows = root.windowsForApp(appIds);
+        if (windows.length === 0 || windows.some((win) => win.activated && !win.minimized)) return;
+        (windows.find((win) => !win.minimized) ?? windows[0]).activate();
+    }
+
+    // Apps usually focus the right window themselves after their default action, but KWin can
+    // refuse that since we don't hand out activation tokens. Give them a moment, then step in.
+    Timer {
+        id: raiseTimer
+        property var appIds: []
+        interval: 300
+        onTriggered: root.raiseAppWindow(appIds)
+    }
+
+    readonly property string captureDir: FileUtils.trimFileProtocol(`${Directories.cache}/notifications/captures`)
+    readonly property int captureSlots: 30
+
+    /**
+     * Flameshot's notifications have no action, and clipboard captures don't exist as a file.
+     * Returns the path it saved to, or keeps a copy of the clipboard image in one of
+     * `captureSlots` reused files, so captures never pile up.
+     */
+    function captureFileFor(notification, id) {
+        if (notification.appName.toLowerCase() !== "flameshot") return "";
+        const savedPath = notification.body.match(/\/.+\.(?:png|jpe?g|webp|bmp)/i);
+        if (savedPath) return savedPath[0];
+        if (!/clipboard/i.test(notification.body)) return "";
+
+        const file = `${root.captureDir}/${id % root.captureSlots}.png`;
+        // The older notification using this slot must not open the new image
+        root.list.forEach((notif) => { if (notif.captureFile === file) notif.captureFile = ""; });
+        Quickshell.execDetached(["bash", "-c", `
+            sleep 0.5 # Let the clipboard offer land
+            mkdir -p "$2" && wl-paste --type image/png > "$1"
+        `, "_", file, root.captureDir]);
+        return file;
+    }
+
+    function openCapture(file) {
+        Quickshell.execDetached(["bash", "-c", `
+            if [ -s "$1" ]; then exec xdg-open "$1"; fi
+            notify-send -a Screenshots "Screenshot not available" "The image is no longer on disk."
+        `, "_", file]);
+    }
+
+    // Launching these on click is unhelpful: flameshot would only post another notification
+    readonly property list<string> neverLaunchApps: ["flameshot"]
+
+    function launcherEntryForApp(appIds) {
+        const ids = appIds.map((appId) => appId.toLowerCase());
+        if (ids.some((appId) => root.neverLaunchApps.includes(appId))) return null;
+        return AppSearch.list.find((entry) =>
+            ids.includes(entry.id.toLowerCase()) || ids.includes(entry.name.toLowerCase())) ?? null;
+    }
+
+    function launchEntry(entry) {
+        if (entry.runInTerminal)
+            Quickshell.execDetached(["bash", "-c", `${Config.options.apps.terminal} -e '${StringUtils.shellSingleQuoteEscape(entry.command.join(' '))}'`]);
+        else
+            entry.execute();
+    }
+
+    /**
+     * Plain click on a notification: run its default action and bring its app to the front,
+     * open the screenshot it is about, or launch the app if it has no window (e.g. Cachy-Update).
+     * With nothing to open, a popup is just hidden (it stays in the sidebar).
+     * Returns whether the click did anything.
+     */
+    function activateNotification(id) {
+        const notif = root.list.find((notif) => notif.notificationId === id);
+        if (!notif) return false;
+        const appIds = [notif.desktopEntry, notif.appName].filter((appId) => appId.length > 0);
+        const launcherEntry = root.launcherEntryForApp(appIds);
+        console.log("[Notifications] Clicked notification with ID: " + id + ", launcher: " + launcherEntry?.id);
+
+        if (notif.actions.some((action) => action.identifier === "default")) {
+            raiseTimer.appIds = appIds;
+            raiseTimer.restart();
+            root.attemptInvokeAction(id, "default");
+        } else if (root.windowsForApp(appIds).length > 0) {
+            root.raiseAppWindow(appIds);
+            root.discardNotification(id);
+        } else if (notif.captureFile.length > 0) {
+            root.openCapture(notif.captureFile);
+            root.discardNotification(id);
+        } else if (launcherEntry) {
+            root.launchEntry(launcherEntry);
+            root.discardNotification(id);
+        } else if (notif.popup) {
+            root.timeoutNotification(id);
+            return true;
+        } else {
+            return false;
+        }
+        GlobalStates.sidebarRightOpen = false;
+        return true;
+    }
+
     function triggerListChange() {
         root.list = root.list.slice(0)
     }
@@ -275,6 +386,8 @@ Singleton {
                     "actions": [], // Notification actions are meaningless if they're not tracked by the server or the sender is dead
                     "appIcon": notif.appIcon,
                     "appName": notif.appName,
+                    "desktopEntry": notif.desktopEntry ?? "",
+                    "captureFile": notif.captureFile ?? "",
                     "body": notif.body,
                     "image": notif.image,
                     "summary": notif.summary,

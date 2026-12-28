@@ -1,10 +1,13 @@
 import QtQuick
+import qs
 
-MouseArea { // Right side | scroll to change volume
+MouseArea { // Side bar area | scroll to change brightness/volume, Super+scroll to switch workspaces
     id: root
 
     signal scrollUp(delta: int)
     signal scrollDown(delta: int)
+    signal superScrollUp(delta: int)
+    signal superScrollDown(delta: int)
     signal movedAway()
 
     property bool hovered: false
@@ -26,6 +29,15 @@ MouseArea { // Right side | scroll to change volume
     }
 
     onWheel: event => {
+        const isSuper = (event.modifiers & Qt.MetaModifier) !== 0 || GlobalStates.superDown;
+        if (isSuper) {
+            if (event.angleDelta.y < 0)
+                root.superScrollDown(event.angleDelta.y);
+            else if (event.angleDelta.y > 0)
+                root.superScrollUp(event.angleDelta.y);
+            event.accepted = true;
+            return;
+        }
         if (event.angleDelta.y < 0)
             root.scrollDown(event.angleDelta.y);
         else if (event.angleDelta.y > 0)

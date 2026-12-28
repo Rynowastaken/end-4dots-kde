@@ -20,6 +20,11 @@ Scope {
         }
 
         exclusiveZone: 0
+        margins { // Ignore the gap that is meant for windows
+            top: -GlobalStates.windowGapOn(panelWindow.screen)
+            right: -GlobalStates.windowGapOn(panelWindow.screen)
+            bottom: -GlobalStates.windowGapOn(panelWindow.screen)
+        }
         implicitWidth: sidebarWidth
         WlrLayershell.namespace: "quickshell:sidebarRight"
         WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -29,6 +34,11 @@ Scope {
             top: true
             right: true
             bottom: true
+        }
+
+        BackgroundEffect.blurRegion: Region {
+            item: (Config.options.appearance.transparency.enable && panelWindow.visible) ? sidebarContentLoader : null
+            radius: Math.round(Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1)
         }
 
         onVisibleChanged: {

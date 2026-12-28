@@ -76,12 +76,14 @@ Item {
                 Layout.fillWidth: true
                 visible: active
                 active: {
-                    const configQuickSliders = Config.options.sidebar.quickSliders
-                    if (!configQuickSliders.enable) return false
-                    if (!configQuickSliders.showMic && !configQuickSliders.showVolume && !configQuickSliders.showBrightness) return false;
-                    return true;
+                    const configQuickSliders = Config.options.sidebar.quickSliders;
+                    if (!configQuickSliders.enable) return false;
+                    const anyVisible = configQuickSliders.showMic || configQuickSliders.showVolume || configQuickSliders.showBrightness || root.editMode;
+                    return anyVisible && !Persistent.states.sidebar.quickSlidersCollapsed;
                 }
-                sourceComponent: QuickSliders {}
+                sourceComponent: QuickSliders {
+                    editMode: root.editMode
+                }
             }
 
             LoaderedQuickPanelImplementation {
@@ -256,6 +258,20 @@ Item {
             color: Appearance.colors.colLayer1
             padding: 4
 
+            QuickToggleButton {
+                visible: {
+                    const qs = Config.options.sidebar.quickSliders;
+                    return qs.enable && (qs.showBrightness || qs.showVolume || qs.showMic || root.editMode);
+                }
+                toggled: !Persistent.states.sidebar.quickSlidersCollapsed
+                buttonIcon: "tune"
+                onClicked: Persistent.states.sidebar.quickSlidersCollapsed = !Persistent.states.sidebar.quickSlidersCollapsed
+                StyledToolTip {
+                    text: Persistent.states.sidebar.quickSlidersCollapsed
+                        ? Translation.tr("Show quick sliders")
+                        : Translation.tr("Hide quick sliders")
+                }
+            }
             QuickToggleButton {
                 toggled: root.editMode
                 visible: Config.options.sidebar.quickToggles.style === "android"

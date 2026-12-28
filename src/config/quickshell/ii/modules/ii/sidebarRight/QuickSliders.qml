@@ -14,6 +14,7 @@ Rectangle {
 
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
+    property bool editMode: false
 
     implicitWidth: contentItem.implicitWidth + root.horizontalPadding * 2
     implicitHeight: contentItem.implicitHeight + root.verticalPadding * 2
@@ -38,26 +39,33 @@ Rectangle {
                 right: parent.right
             }
             visible: active
-            active: Config.options.sidebar.quickSliders.showBrightness
-            sourceComponent: QuickSlider {
-                materialSymbol: "light_mode"
-                secondaryMaterialSymbol: "wb_twilight"
-                stopIndicatorValues: Hyprsunset.gamma !== 100 && root.brightnessMonitor?.brightness !== 0 ? [0.3 + root.brightnessMonitor?.brightness * 0.7] : []
-                value: Hyprsunset.gamma === 100? 0.3 + root.brightnessMonitor?.brightness * 0.7 : (Hyprsunset.gamma - Hyprsunset.gammaLowerLimit) / (100 - Hyprsunset.gammaLowerLimit) * 0.3
-                tooltipContent: Hyprsunset.gamma === 100 ? `${Math.round(root.brightnessMonitor?.brightness * 100)}%` : `${Translation.tr("Gamma")} ${Hyprsunset.gamma}%`
-                onMoved: {
-                    if (value >= 0.3) {
-                        // 0.3 - 1.0 brightness
-                        root.brightnessMonitor.setBrightness((value - 0.3) / 0.7);
-                        if (Hyprsunset.gamma !== 100) {
-                            Hyprsunset.setGamma(100);
+            active: Config.options.sidebar.quickSliders.showBrightness || root.editMode
+            sourceComponent: SliderRow {
+                configEnabled: Config.options.sidebar.quickSliders.showBrightness
+                onToggleConfig: () => {
+                    Config.options.sidebar.quickSliders.showBrightness = !Config.options.sidebar.quickSliders.showBrightness;
+                }
+                QuickSlider {
+                    Layout.fillWidth: true
+                    materialSymbol: "light_mode"
+                    secondaryMaterialSymbol: "wb_twilight"
+                    stopIndicatorValues: Hyprsunset.gamma !== 100 && (root.brightnessMonitor?.brightness ?? 0) !== 0 ? [0.3 + (root.brightnessMonitor?.brightness ?? 0) * 0.7] : []
+                    value: Hyprsunset.gamma === 100 ? 0.3 + (root.brightnessMonitor?.brightness ?? 0) * 0.7 : (Hyprsunset.gamma - Hyprsunset.gammaLowerLimit) / (100 - Hyprsunset.gammaLowerLimit) * 0.3
+                    tooltipContent: Hyprsunset.gamma === 100 ? `${Math.round((root.brightnessMonitor?.brightness ?? 0) * 100)}%` : `${Translation.tr("Gamma")} ${Hyprsunset.gamma}%`
+                    onMoved: {
+                        if (value >= 0.3) {
+                            // 0.3 - 1.0 brightness
+                            root.brightnessMonitor?.setBrightness((value - 0.3) / 0.7);
+                            if (Hyprsunset.gamma !== 100) {
+                                Hyprsunset.setGamma(100);
+                            }
+                        } else {
+                            // 0 - 0.3 gamma
+                            if ((root.brightnessMonitor?.brightness ?? 0) !== 0) {
+                                root.brightnessMonitor?.setBrightness(0);
+                            }
+                            Hyprsunset.setGamma((value / 0.3 * (100 - Hyprsunset.gammaLowerLimit) + Hyprsunset.gammaLowerLimit));
                         }
-                    } else {
-                        // 0 - 0.3 gamma
-                        if (root.brightnessMonitor.brightness !== 0) {
-                            root.brightnessMonitor.setBrightness(0);
-                        }
-                        Hyprsunset.setGamma((value / 0.3 * (100 - Hyprsunset.gammaLowerLimit) + Hyprsunset.gammaLowerLimit));
                     }
                 }
             }
@@ -69,12 +77,20 @@ Rectangle {
                 right: parent.right
             }
             visible: active
-            active: Config.options.sidebar.quickSliders.showVolume
-            sourceComponent: QuickSlider {
-                materialSymbol: "volume_up"
-                value: Audio.sink.audio.volume
-                onMoved: {
-                    Audio.sink.audio.volume = value
+            active: Config.options.sidebar.quickSliders.showVolume || root.editMode
+            sourceComponent: SliderRow {
+                configEnabled: Config.options.sidebar.quickSliders.showVolume
+                onToggleConfig: () => {
+                    Config.options.sidebar.quickSliders.showVolume = !Config.options.sidebar.quickSliders.showVolume;
+                }
+                QuickSlider {
+                    Layout.fillWidth: true
+                    materialSymbol: "volume_up"
+                    value: Audio.sink?.audio?.volume ?? 0
+                    onMoved: {
+                        if (Audio.sink?.audio)
+                            Audio.sink.audio.volume = value;
+                    }
                 }
             }
         }
@@ -85,13 +101,55 @@ Rectangle {
                 right: parent.right
             }
             visible: active
-            active: Config.options.sidebar.quickSliders.showMic
-            sourceComponent: QuickSlider {
-                materialSymbol: "mic"
-                value: Audio.source.audio.volume
-                onMoved: {
-                    Audio.source.audio.volume = value
+            active: Config.options.sidebar.quickSliders.showMic || root.editMode
+            sourceComponent: SliderRow {
+                configEnabled: Config.options.sidebar.quickSliders.showMic
+                onToggleConfig: () => {
+                    Config.options.sidebar.quickSliders.showMic = !Config.options.sidebar.quickSliders.showMic;
                 }
+                QuickSlider {
+                    Layout.fillWidth: true
+                    materialSymbol: "mic"
+                    value: Audio.source?.audio?.volume ?? 0
+                    onMoved: {
+                        if (Audio.source?.audio)
+                            Audio.source.audio.volume = value;
+                    }
+                }
+            }
+        }
+    }
+
+    component SliderRow: RowLayout {
+        id: sliderRow
+        required property bool configEnabled
+        property var onToggleConfig: null
+        default property alias sliderContent: sliderSlot.data
+
+        spacing: 6
+
+        ColumnLayout {
+            id: sliderSlot
+            Layout.fillWidth: true
+            opacity: sliderRow.configEnabled ? 1.0 : 0.45
+        }
+
+        RippleButton {
+            visible: root.editMode
+            Layout.alignment: Qt.AlignVCenter
+            implicitWidth: 32
+            implicitHeight: 32
+            buttonRadius: Appearance.rounding.full
+            toggled: sliderRow.configEnabled
+            onClicked: {
+                if (typeof sliderRow.onToggleConfig === "function")
+                    sliderRow.onToggleConfig();
+            }
+            contentItem: MaterialSymbol {
+                anchors.centerIn: parent
+                iconSize: 18
+                text: sliderRow.configEnabled ? "visibility" : "visibility_off"
+                color: sliderRow.configEnabled ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext
             }
         }
     }

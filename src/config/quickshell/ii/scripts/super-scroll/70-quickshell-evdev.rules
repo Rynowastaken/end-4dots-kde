@@ -1,0 +1,8 @@
+# Grant active desktop seat immediate read access to keyboard/mouse/touchpad evdev nodes
+# without needing the 'input' group or a relogin.
+# Must sort after 60-input-id.rules and before 73-seat-late.rules (uaccess).
+ACTION=="remove", GOTO="qs_evdev_end"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEYBOARD}=="1", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_MOUSE}=="1", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHPAD}=="1", TAG+="uaccess"
+LABEL="qs_evdev_end"

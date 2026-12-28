@@ -73,6 +73,8 @@ Item { // Notification item area
         onClicked: (mouse) => {
             if (mouse.button === Qt.MiddleButton) {
                 root.destroyWithAnimation();
+            } else if (mouse.button === Qt.LeftButton && !dragManager.movedSincePress) {
+                Notifications.activateNotification(root.notificationObject.notificationId);
             }
         }
 

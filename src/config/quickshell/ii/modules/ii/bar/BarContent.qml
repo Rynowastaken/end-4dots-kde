@@ -11,6 +11,8 @@ import qs.modules.common.functions
 
 Item { // Bar content region
     id: root
+    readonly property alias backgroundItem: barBackground
+    property int cornerStyle: Config.options.bar.cornerStyle
 
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
@@ -27,7 +29,7 @@ Item { // Bar content region
 
     // Background shadow
     Loader {
-        active: Config.options.bar.showBackground && Config.options.bar.cornerStyle == 1 && Config.options.bar.floatStyleShadow
+        active: Config.options.bar.showBackground && root.cornerStyle == 1 && Config.options.bar.floatStyleShadow
         anchors.fill: barBackground
         sourceComponent: StyledRectangularShadow {
             anchors.fill: undefined // The loader's anchors act on this, and this should not have any anchor
@@ -39,12 +41,19 @@ Item { // Bar content region
         id: barBackground
         anchors {
             fill: parent
-            margins: Config.options.bar.cornerStyle == 1 ? (Appearance.sizes.hyprlandGapsOut) : 0 // idk why but +1 is needed
+            margins: root.cornerStyle == 1 ? (Appearance.sizes.hyprlandGapsOut) : 0 // idk why but +1 is needed
         }
         color: Config.options.bar.showBackground ? Appearance.colors.colLayer0 : "transparent"
-        radius: Config.options.bar.cornerStyle == 1 ? Appearance.rounding.windowRounding : 0
-        border.width: Config.options.bar.cornerStyle == 1 ? 1 : 0
+        radius: root.cornerStyle == 1 ? Appearance.rounding.windowRounding : 0
+        border.width: root.cornerStyle == 1 ? 1 : 0
         border.color: Appearance.colors.colLayer0Border
+
+        Behavior on anchors.margins {
+            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+        }
+        Behavior on radius {
+            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+        }
     }
 
     FocusedScrollMouseArea { // Left side | scroll to change brightness
@@ -321,7 +330,7 @@ Item { // Bar content region
                 visible: root.useShortenedForm === 0
                 Layout.fillWidth: false
                 Layout.fillHeight: true
-                invertSide: Config?.options.bar.bottom
+                invertSide: Config.barAtBottom(root.screen)
             }
 
             Item {

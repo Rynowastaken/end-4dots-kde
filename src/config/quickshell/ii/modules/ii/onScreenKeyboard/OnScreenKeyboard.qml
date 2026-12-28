@@ -44,6 +44,7 @@ Scope { // Scope
             function hide() {
                 GlobalStates.oskOpen = false
             }
+            margins.bottom: root.pinned ? 0 : -GlobalStates.windowGapOn(oskRoot.screen)
             exclusiveZone: root.pinned ? implicitHeight - Appearance.sizes.hyprlandGapsOut : 0
             implicitWidth: oskBackground.width + Appearance.sizes.elevationMargin * 2
             implicitHeight: oskBackground.height + Appearance.sizes.elevationMargin * 2
@@ -55,6 +56,11 @@ Scope { // Scope
 
             mask: Region {
                 item: oskBackground
+            }
+
+            BackgroundEffect.blurRegion: Region {
+                item: Config.options.appearance.transparency.enable ? oskBackground : null
+                radius: oskBackground.radius
             }
 
             // Make it usable with other panels

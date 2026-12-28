@@ -18,17 +18,24 @@ LazyLoader {
     component: PanelWindow {
         id: popupWindow
         color: "transparent"
+        screen: root.hoverTarget?.QsWindow.window?.screen ?? null // Same screen as the bar it belongs to
+        readonly property bool barAtBottom: Config.barAtBottom(root.hoverTarget?.QsWindow.window?.screen)
 
-        anchors.left: !Config.options.bar.vertical || (Config.options.bar.vertical && !Config.options.bar.bottom)
-        anchors.right: Config.options.bar.vertical && Config.options.bar.bottom
-        anchors.top: Config.options.bar.vertical || (!Config.options.bar.vertical && !Config.options.bar.bottom)
-        anchors.bottom: !Config.options.bar.vertical && Config.options.bar.bottom
+        anchors.left: !Config.options.bar.vertical || (Config.options.bar.vertical && !popupWindow.barAtBottom)
+        anchors.right: Config.options.bar.vertical && popupWindow.barAtBottom
+        anchors.top: Config.options.bar.vertical || (!Config.options.bar.vertical && !popupWindow.barAtBottom)
+        anchors.bottom: !Config.options.bar.vertical && popupWindow.barAtBottom
 
         implicitWidth: popupBackground.implicitWidth + Appearance.sizes.elevationMargin * 2 + root.popupBackgroundMargin
         implicitHeight: popupBackground.implicitHeight + Appearance.sizes.elevationMargin * 2 + root.popupBackgroundMargin
 
         mask: Region {
             item: popupBackground
+        }
+
+        BackgroundEffect.blurRegion: Region {
+            item: Config.options.appearance.transparency.enable ? popupBackground : null
+            radius: popupBackground.radius
         }
 
         exclusionMode: ExclusionMode.Ignore
@@ -38,7 +45,7 @@ LazyLoader {
                 if (!Config.options.bar.vertical) return root.QsWindow?.mapFromItem(
                     root.hoverTarget, 
                     (root.hoverTarget.width - popupBackground.implicitWidth) / 2, 0
-                ).x;
+                )?.x ?? 0;
                 return Appearance.sizes.verticalBarWidth
             }
             top: {
@@ -46,7 +53,7 @@ LazyLoader {
                 return root.QsWindow?.mapFromItem(
                     root.hoverTarget, 
                     (root.hoverTarget.height - popupBackground.implicitHeight) / 2, 0
-                ).y;
+                )?.y ?? 0;
             }
             right: Appearance.sizes.verticalBarWidth
             bottom: Appearance.sizes.barHeight

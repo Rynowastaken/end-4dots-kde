@@ -54,6 +54,11 @@ Scope { // Scope
                 item: cheatsheetBackground
             }
 
+            BackgroundEffect.blurRegion: Region {
+                item: Config.options.appearance.transparency.enable ? cheatsheetBackground : null
+                radius: cheatsheetBackground.radius
+            }
+
             Component.onCompleted: {
                 GlobalFocusGrab.addDismissable(cheatsheetRoot);
             }

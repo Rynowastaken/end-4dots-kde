@@ -18,6 +18,11 @@ Scope {
         WlrLayershell.namespace: "quickshell:notificationPopup"
         WlrLayershell.layer: WlrLayer.Overlay
         exclusiveZone: 0
+        margins { // Ignore the gap that is meant for windows
+            top: -GlobalStates.windowGapOn(root.screen)
+            right: -GlobalStates.windowGapOn(root.screen)
+            bottom: -GlobalStates.windowGapOn(root.screen)
+        }
 
         anchors {
             top: true

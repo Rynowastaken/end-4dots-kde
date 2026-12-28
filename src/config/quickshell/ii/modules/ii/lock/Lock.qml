@@ -11,6 +11,9 @@ import Quickshell.Hyprland
 LockScreen {
     id: root
 
+    // Only run Hyprland workspace-push logic when actually running on Hyprland.
+    readonly property bool isHyprland: (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "").length > 0
+
     // Monitor name -> workspace id to restore on unlock (set when locking)
     property var savedWorkspaces: ({})
 
@@ -19,6 +22,7 @@ LockScreen {
         interval: 150
         repeat: false
         onTriggered: {
+            if (!root.isHyprland) return;
             var batch = ""
             for (var j = 0; j < Quickshell.screens.length; ++j) {
                 var monName = Quickshell.screens[j].name
@@ -37,10 +41,11 @@ LockScreen {
         context: root.context
     }
 
-    // Single batch for lock and unlock so we don't race multiple hyprctl calls
+    // Single batch for lock and unlock so we don't race multiple hyprctl calls (Hyprland only)
     Connections {
         target: GlobalStates
         function onScreenLockedChanged() {
+            if (!root.isHyprland) return;
             if (GlobalStates.screenLocked) {
                 // Lock: save workspace per monitor and move all to temp workspace in one batch
                 var next = {}

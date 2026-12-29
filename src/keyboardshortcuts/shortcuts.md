@@ -61,7 +61,7 @@ ctrl + super + alt + t
 ctrl + super + p
     qs -c ii ipc call panelFamily cycle
 ctrl + super + r
-    bash -c 'killall ydotool qs quickshell; qs -c ii &'
+    ~/.local/bin/qs-restart.sh
 super + j
     qs -c ii ipc call bar toggle
 super + b

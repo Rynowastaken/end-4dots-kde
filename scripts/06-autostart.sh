@@ -10,23 +10,9 @@ echo "════════════════════════�
 echo "  Step 6/9 — Autostart Setup"
 echo "════════════════════════════════════════"
 
-# ── Quickshell autostart ──────────────────────────────────────────────────────
-# Uses `qs -c ii && disown` pattern: starts quickshell with the ii config and
-# detaches it from the autostart process so KDE doesn't wait for it.
-echo "  Creating Quickshell autostart entry..."
-cat > "$AUTOSTART_DIR/quickshell.desktop" << 'EOF'
-[Desktop Entry]
-Type=Application
-Name=Quickshell
-Comment=Start Quickshell (end-4 KDE port - ii config)
-Exec=bash -c 'sleep 2 && qs -c ii &'
-Icon=quickshell
-Hidden=false
-NoDisplay=false
-X-GNOME-Autostart-enabled=true
-X-KDE-AutostartPhase=2
-EOF
-echo "  [OK]  Quickshell autostart created."
+# ── Quickshell autostart and automatic recovery ──────────────────────────────
+echo "  Configuring Quickshell autostart and recovery..."
+bash "$(dirname "${BASH_SOURCE[0]}")/install-quickshell-recovery.sh" || exit 1
 
 # ── kde-material-you-colors autostart ────────────────────────────────────────
 # Adds the kde-material-you-colors daemon as an autostart service.

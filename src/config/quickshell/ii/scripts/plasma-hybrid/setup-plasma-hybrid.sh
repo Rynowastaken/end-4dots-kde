@@ -237,4 +237,4 @@ configure_super_d_shortcut
 disable_quickshell_background
 sync_wallpaper_from_plasma
 
-log "Done. Restart Quickshell if needed: pkill -x qs; qs -c ii &"
+log "Done. Restart Quickshell if needed: ~/.local/bin/qs-restart.sh"

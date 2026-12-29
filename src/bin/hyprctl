@@ -177,7 +177,7 @@ def parse_keyd():
                         category, desc = "Shell", "Random wallpaper"
                     elif "panelFamily cycle" in v:
                         category, desc = "Shell", "Cycle panel family"
-                    elif "killall ydotool qs quickshell" in v:
+                    elif "qs-restart.sh" in v or "killall ydotool qs quickshell" in v:
                         category, desc = "Shell", "Restart widgets"
                     elif "bar toggle" in v:
                         category, desc = "Shell", "Toggle bar"

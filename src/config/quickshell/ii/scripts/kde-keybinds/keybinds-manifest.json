@@ -225,7 +225,7 @@
       "desktop_id": "qs-ii-restart-shell.desktop",
       "name": "Quickshell ii: Restart Widgets",
       "comment": "Restart Quickshell ii instance",
-      "exec": "sh -c 'pkill -x qs; pkill -x quickshell; sleep 0.2; nohup qs -c ii >/dev/null 2>&1 &'",
+      "exec": "$HOME/.local/bin/qs-restart.sh",
       "shortcuts": [
         "Ctrl+Meta+R"
       ],

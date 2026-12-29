@@ -45,6 +45,7 @@ What this fork adds or changes:
 | **Region screenshots** | Captured when you press the shortcut, so nothing moves while you select |
 | **Notifications** | Profile pictures survive a restart, and missing app icons are fixed |
 | **Blur** | Behind the vertical bar and app menu |
+| **Automatic recovery** | Quickshell restarts after crashes or OOM kills, with a bounded retry policy |
 | **Fixes** | Dock, lock screen, and two broken service files in the installer |
 
 Most of these can be changed in the shell's settings (the gear in the right sidebar).
@@ -74,6 +75,21 @@ bash ~/end-4dots-kde/setup.sh
 
 </details>
 
+### Quickshell recovery
+
+Quickshell runs in the foreground under the existing KDE XDG autostart user service. It retries failed exits (including OOM kills) after five seconds, with at most three starts in two minutes to avoid a rapid crash loop. This does not change the system's OOM protection or fix a memory leak.
+
+Ctrl+Super+R restarts only the supervised shell and clears its restart limit. You can also run:
+
+```bash
+~/.local/bin/qs-restart.sh
+systemctl --user status app-quickshell@autostart.service
+journalctl --user -u app-quickshell@autostart.service -b
+systemctl --user show app-quickshell@autostart.service -p MemoryCurrent -p MemorySwapCurrent
+```
+
+For an existing installation, rerun `setup.sh` (see the warning above) to update both shortcut backends and supervision, then log out and back in. For a focused supervision-only update, run `bash scripts/install-quickshell-recovery.sh` from this checkout and log out and back in; use the restart script directly until your existing shortcuts are updated.
+
 ## Shortcuts
 
 | Keys | Action |
@@ -91,6 +107,7 @@ bash ~/end-4dots-kde/setup.sh
 | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd> | Copy text from the screen |
 | <kbd>Super</kbd> + <kbd>L</kbd> | Lock |
 | <kbd>Ctrl</kbd> + <kbd>Super</kbd> + <kbd>T</kbd> | Change wallpaper and colors |
+| <kbd>Ctrl</kbd> + <kbd>Super</kbd> + <kbd>R</kbd> | Restart Quickshell |
 | <kbd>Super</kbd> + <kbd>/</kbd> | Show all shortcuts |
 
 ## Credits

@@ -15,11 +15,11 @@ Singleton {
     property string query: ""
 
     function ensurePrefix(prefix) {
-        if ([Config.options.search.prefix.action, Config.options.search.prefix.app, Config.options.search.prefix.clipboard, Config.options.search.prefix.emojis, Config.options.search.prefix.math, Config.options.search.prefix.shellCommand, Config.options.search.prefix.webSearch,].some(i => root.query.startsWith(i))) {
-            root.query = prefix + root.query.slice(1);
-        } else {
-            root.query = prefix + root.query;
-        }
+        const p = Config.options.search.prefix;
+        const current = [p.action, p.app, p.clipboard, p.emojis, p.math, p.shellCommand, p.webSearch]
+            .filter(value => value && root.query.startsWith(value))
+            .sort((a, b) => b.length - a.length)[0] ?? "";
+        root.query = prefix + root.query.slice(current.length);
     }
 
     // https://specifications.freedesktop.org/menu/latest/category-registry.html
@@ -137,29 +137,53 @@ Singleton {
         return StringUtils.stringListContainsSubstring(entry.toLowerCase(), unsafeKeywords);
     }
 
+    // Both launchers share the calculator. Debounce input changes, not result
+    // rendering, and never accept output for an expression that was replaced.
+    readonly property string mathExpression: {
+        const q = root.query;
+        const p = Config.options.search.prefix;
+        if (!q || (p.clipboard && q.startsWith(p.clipboard)) || (p.emojis && q.startsWith(p.emojis)))
+            return "";
+        if (p.math && q.startsWith(p.math))
+            return q.slice(p.math.length).trim();
+        return (p.showDefaultActionsWithoutPrefix || /^\d/.test(q)) ? q.trim() : "";
+    }
+    property Process activeMathJob: null
+    onMathExpressionChanged: {
+        nonAppResultsTimer.stop();
+        if (root.activeMathJob) {
+            const oldJob = root.activeMathJob;
+            root.activeMathJob = null;
+            oldJob.running = false;
+            oldJob.destroy();
+        }
+        root.mathResult = "";
+        if (root.mathExpression)
+            nonAppResultsTimer.restart();
+    }
+
     Timer {
         id: nonAppResultsTimer
         interval: Config.options.search.nonAppResultDelay
         onTriggered: {
-            let expr = root.query;
-            if (expr.startsWith(Config.options.search.prefix.math)) {
-                expr = expr.slice(Config.options.search.prefix.math.length);
-            }
-            mathProc.calculateExpression(expr);
+            if (!root.mathExpression) return;
+            root.activeMathJob = mathJobComponent.createObject(root, { expression: root.mathExpression });
+            if (root.activeMathJob) root.activeMathJob.running = true;
         }
     }
 
-    Process {
-        id: mathProc
-        property list<string> baseCommand: ["qalc", "-t"]
-        function calculateExpression(expression) {
-            mathProc.running = false;
-            mathProc.command = baseCommand.concat(expression);
-            mathProc.running = true;
-        }
-        stdout: SplitParser {
-            onRead: data => {
-                root.mathResult = data;
+    Component {
+        id: mathJobComponent
+        Process {
+            id: job
+            required property string expression
+            command: ["qalc", "-t", "-m", "1000", "--", expression]
+            stdout: StdioCollector {
+                id: mathOutput
+                onStreamFinished: {
+                    if (root.activeMathJob === job && root.mathExpression === job.expression)
+                        root.mathResult = mathOutput.text.trim();
+                }
             }
         }
     }
@@ -167,13 +191,17 @@ Singleton {
     property list<var> results: {
         // Search results are handled here
         ////////////////// Skip? //////////////////
-        if (root.query == "")
+        // Delegates can briefly outlive their result model while a host closes or
+        // another surface takes focus. Run exactly what the activated row showed.
+        const queryText = root.query;
+        const prefixes = Config.options.search.prefix;
+        if (queryText == "")
             return [];
 
         ///////////// Special cases ///////////////
-        if (root.query.startsWith(Config.options.search.prefix.clipboard)) {
+        if (prefixes.clipboard && queryText.startsWith(prefixes.clipboard)) {
             // Clipboard
-            const searchString = StringUtils.cleanPrefix(root.query, Config.options.search.prefix.clipboard);
+            const searchString = StringUtils.cleanPrefix(queryText, Config.options.search.prefix.clipboard);
             return Cliphist.fuzzyQuery(searchString).map((entry, index, array) => {
                 const mightBlurImage = Cliphist.entryIsImage(entry) && root.clipboardWorkSafetyActive;
                 let shouldBlurImage = mightBlurImage;
@@ -182,6 +210,7 @@ Singleton {
                 }
                 const type = `#${entry.match(/^\s*(\S+)/)?.[1] || ""}`;
                 return resultComp.createObject(null, {
+                    resultKind: "clipboard",
                     rawValue: entry,
                     name: StringUtils.cleanCliphistEntry(entry),
                     verb: "",
@@ -207,12 +236,13 @@ Singleton {
                     blurImage: shouldBlurImage
                 });
             }).filter(Boolean);
-        } else if (root.query.startsWith(Config.options.search.prefix.emojis)) {
+        } else if (prefixes.emojis && queryText.startsWith(prefixes.emojis)) {
             // Clipboard
-            const searchString = StringUtils.cleanPrefix(root.query, Config.options.search.prefix.emojis);
+            const searchString = StringUtils.cleanPrefix(queryText, Config.options.search.prefix.emojis);
             return Emojis.fuzzyQuery(searchString).map(entry => {
                 const emoji = entry.match(/^\s*(\S+)/)?.[1] || "";
                 return resultComp.createObject(null, {
+                    resultKind: "emoji",
                     rawValue: entry,
                     name: entry.replace(/^\s*\S+\s+/, ""),
                     iconName: emoji,
@@ -227,20 +257,23 @@ Singleton {
         }
 
         ////////////////// Init ///////////////////
-        nonAppResultsTimer.restart();
+        const calculatedValue = root.mathResult;
         const mathResultObject = resultComp.createObject(null, {
-            name: root.mathResult,
-            verb: Translation.tr("Copy"),
+            resultKind: "math",
+            ready: calculatedValue.length > 0,
+            name: calculatedValue || "…",
+            verb: calculatedValue ? Translation.tr("Copy") : "",
             type: Translation.tr("Math result"),
             fontType: LauncherSearchResult.FontType.Monospace,
             iconName: 'calculate',
             iconType: LauncherSearchResult.IconType.Material,
             execute: () => {
-                Quickshell.clipboardText = root.mathResult;
+                if (calculatedValue) Quickshell.clipboardText = calculatedValue;
             }
         });
-        const appResultObjects = AppSearch.fuzzyQuery(StringUtils.cleanPrefix(root.query, Config.options.search.prefix.app)).map(entry => {
+        const appResultObjects = AppSearch.fuzzyQuery(StringUtils.cleanPrefix(queryText, Config.options.search.prefix.app)).map(entry => {
             return resultComp.createObject(null, {
+                resultKind: "app",
                 type: Translation.tr("App"),
                 id: entry.id,
                 name: entry.name,
@@ -275,48 +308,49 @@ Singleton {
                 })
             });
         });
+        const shellPrefix = Config.options.search.prefix.shellCommand;
+        const shellInput = StringUtils.cleanPrefix(queryText, shellPrefix);
+        const commandText = shellInput.startsWith("file://") ? shellInput.slice("file://".length) : shellInput;
         const commandResultObject = resultComp.createObject(null, {
-            name: StringUtils.cleanPrefix(root.query, Config.options.search.prefix.shellCommand).replace("file://", ""),
+            resultKind: "command",
+            name: commandText,
             verb: Translation.tr("Run"),
             type: Translation.tr("Command"),
             fontType: LauncherSearchResult.FontType.Monospace,
             iconName: 'terminal',
             iconType: LauncherSearchResult.IconType.Material,
             execute: () => {
-                let cleanedCommand = root.query.replace("file://", "");
-                cleanedCommand = StringUtils.cleanPrefix(cleanedCommand, Config.options.search.prefix.shellCommand);
-                if (cleanedCommand.startsWith(Config.options.search.prefix.shellCommand)) {
-                    cleanedCommand = cleanedCommand.slice(Config.options.search.prefix.shellCommand.length);
-                }
-                Quickshell.execDetached(["bash", "-c", root.query.startsWith('sudo') ? `${Config.options.apps.terminal} fish -C '${cleanedCommand}'` : cleanedCommand]);
+                if (!commandText.trim()) return;
+                if (commandText.startsWith("sudo "))
+                    Quickshell.execDetached(["bash", "-c", `${Config.options.apps.terminal} fish -C '${StringUtils.shellSingleQuoteEscape(commandText)}'`]);
+                else
+                    Quickshell.execDetached(["bash", "-c", commandText]);
             }
         });
+        const webText = StringUtils.cleanPrefix(queryText, Config.options.search.prefix.webSearch);
+        const webUrl = Config.options.search.engineBaseUrl + encodeURIComponent(
+            [webText, ...Config.options.search.excludedSites.map(site => `-site:${site}`)].join(" "));
         const webSearchResultObject = resultComp.createObject(null, {
-            name: StringUtils.cleanPrefix(root.query, Config.options.search.prefix.webSearch),
+            resultKind: "web",
+            name: webText,
             verb: Translation.tr("Search"),
             type: Translation.tr("Web search"),
             iconName: 'travel_explore',
             iconType: LauncherSearchResult.IconType.Material,
-            execute: () => {
-                let query = StringUtils.cleanPrefix(root.query, Config.options.search.prefix.webSearch);
-                let url = Config.options.search.engineBaseUrl + query;
-                for (let site of Config.options.search.excludedSites) {
-                    url += ` -site:${site}`;
-                }
-                Qt.openUrlExternally(url);
-            }
+            execute: () => Qt.openUrlExternally(webUrl)
         });
         const launcherActionObjects = root.allActions.map(action => {
             const actionString = `${Config.options.search.prefix.action}${action.action}`;
-            if (actionString.startsWith(root.query) || root.query.startsWith(actionString)) {
+            if (actionString.startsWith(queryText) || queryText.startsWith(actionString)) {
                 return resultComp.createObject(null, {
-                    name: root.query.startsWith(actionString) ? root.query : actionString,
+                    name: queryText.startsWith(actionString) ? queryText : actionString,
                     verb: Translation.tr("Run"),
+                    resultKind: "action",
                     type: Translation.tr("Action"),
                     iconName: 'settings_suggest',
                     iconType: LauncherSearchResult.IconType.Material,
                     execute: () => {
-                        action.execute(root.query.split(" ").slice(1).join(" "));
+                        action.execute(queryText.split(" ").slice(1).join(" "));
                     }
                 });
             }
@@ -325,10 +359,10 @@ Singleton {
 
         //////// Prioritized by prefix /////////
         let result = [];
-        const startsWithNumber = /^\d/.test(root.query);
-        const startsWithMathPrefix = root.query.startsWith(Config.options.search.prefix.math);
-        const startsWithShellCommandPrefix = root.query.startsWith(Config.options.search.prefix.shellCommand);
-        const startsWithWebSearchPrefix = root.query.startsWith(Config.options.search.prefix.webSearch);
+        const startsWithNumber = /^\d/.test(queryText);
+        const startsWithMathPrefix = prefixes.math && queryText.startsWith(prefixes.math);
+        const startsWithShellCommandPrefix = prefixes.shellCommand && queryText.startsWith(prefixes.shellCommand);
+        const startsWithWebSearchPrefix = prefixes.webSearch && queryText.startsWith(prefixes.webSearch);
         if (startsWithNumber || startsWithMathPrefix) {
             result.push(mathResultObject);
         } else if (startsWithShellCommandPrefix) {
@@ -347,7 +381,7 @@ Singleton {
         if (Config.options.search.prefix.showDefaultActionsWithoutPrefix) {
             if (!startsWithShellCommandPrefix)
                 result.push(commandResultObject);
-            if (!startsWithNumber && !startsWithMathPrefix)
+            if (!startsWithNumber && !startsWithMathPrefix && calculatedValue)
                 result.push(mathResultObject);
             if (!startsWithWebSearchPrefix)
                 result.push(webSearchResultObject);

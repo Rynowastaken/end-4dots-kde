@@ -19,16 +19,35 @@ Scope { // Scope
     // There is one app menu per screen. When toggled from the keyboard, close
     // whichever is open, or else open the one on the screen in use.
     property int openAppMenus: 0
+    property bool openOnActiveOutputPending: false
     signal closeAppMenus()
     signal openAppMenuOn(string screenName)
 
+    function hideAppMenus() {
+        root.openOnActiveOutputPending = false;
+        root.closeAppMenus();
+    }
+
+    function showAppMenuOn(screenName) {
+        if (!screenName || GlobalStates.screenLocked)
+            return;
+        // Only one search surface should own input, including on other screens.
+        root.hideAppMenus();
+        GlobalStates.overviewOpen = false;
+        root.openAppMenuOn(screenName);
+    }
+
     function toggleAppMenu() {
-        if (root.openAppMenus > 0) {
-            root.closeAppMenus();
+        if (root.openAppMenus > 0 || root.openOnActiveOutputPending) {
+            root.hideAppMenus();
+        } else if (GlobalStates.screenLocked) {
+            return;
         } else if (HyprlandData.isHyprland) {
-            root.openAppMenuOn(Hyprland.focusedMonitor?.name ?? "");
-        } else if (!activeOutputProc.running) {
-            activeOutputProc.running = true;
+            root.showAppMenuOn(Hyprland.focusedMonitor?.name ?? "");
+        } else {
+            root.openOnActiveOutputPending = true;
+            if (!activeOutputProc.running)
+                activeOutputProc.running = true;
         }
     }
 
@@ -37,9 +56,12 @@ Scope { // Scope
         command: ["qdbus6", "org.kde.KWin", "/KWin", "org.kde.KWin.activeOutputName"]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (!root.openOnActiveOutputPending)
+                    return;
+                root.openOnActiveOutputPending = false;
                 const name = this.text.trim();
                 const known = Quickshell.screens.some(s => s.name === name);
-                root.openAppMenuOn(known ? name : (Quickshell.screens[0]?.name ?? ""));
+                root.showAppMenuOn(known ? name : (Quickshell.screens[0]?.name ?? ""));
             }
         }
     }
@@ -48,6 +70,14 @@ Scope { // Scope
         target: GlobalStates
         function onAppMenuToggleRequested() {
             root.toggleAppMenu();
+        }
+        function onOverviewOpenChanged() {
+            if (GlobalStates.overviewOpen)
+                root.hideAppMenus();
+        }
+        function onScreenLockedChanged() {
+            if (GlobalStates.screenLocked)
+                root.hideAppMenus();
         }
     }
 
@@ -58,7 +88,7 @@ Scope { // Scope
             root.toggleAppMenu();
         }
         function close(): void {
-            root.closeAppMenus();
+            root.hideAppMenus();
         }
     }
 
@@ -90,20 +120,6 @@ Scope { // Scope
                     if (screenName === monitorScope.modelData.name && !GlobalStates.screenLocked) {
                         dockApps.dismissPreview();
                         appMenu.show();
-                    }
-                }
-            }
-
-            Connections {
-                target: GlobalStates
-                function onOverviewOpenChanged() {
-                    if (GlobalStates.overviewOpen && appMenu.open) {
-                        appMenu.close();
-                    }
-                }
-                function onScreenLockedChanged() {
-                    if (GlobalStates.screenLocked && appMenu.open) {
-                        appMenu.close();
                     }
                 }
             }
@@ -255,11 +271,10 @@ Scope { // Scope
                                     Layout.fillHeight: true
                                     toggled: appMenu.open
                                     onClicked: {
-                                        dockApps.dismissPreview();
-                                        if (!appMenu.open && GlobalStates.overviewOpen) {
-                                            GlobalStates.overviewOpen = false;
-                                        }
-                                        appMenu.toggle();
+                                        if (appMenu.open)
+                                            root.hideAppMenus();
+                                        else
+                                            root.showAppMenuOn(monitorScope.modelData.name);
                                     }
                                     topInset: Appearance.sizes.hyprlandGapsOut + dockRow.padding
                                     bottomInset: Appearance.sizes.hyprlandGapsOut + dockRow.padding

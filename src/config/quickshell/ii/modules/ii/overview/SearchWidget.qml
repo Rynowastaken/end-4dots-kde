@@ -20,7 +20,7 @@ Item { // Wrapper
     readonly property int typingResultLimit: 15 // Should be enough to cover the whole view
 
     property string searchingText: LauncherSearch.query
-    property bool showResults: searchingText != ""
+    property bool showResults: GlobalStates.overviewOpen && searchingText != ""
     property bool hasResults: showResults && appResults.count > 0
     implicitWidth: searchWidgetContent.implicitWidth + Appearance.sizes.elevationMargin * 2
     implicitHeight: searchWidgetContent.implicitHeight + searchBar.verticalPadding * 2 + Appearance.sizes.elevationMargin * 2
@@ -38,7 +38,7 @@ Item { // Wrapper
     }
 
     function cancelSearch() {
-        searchBar.searchInput.selectAll();
+        searchBar.searchInput.text = "";
         LauncherSearch.query = "";
         searchBar.animateWidth = true;
     }
@@ -140,13 +140,16 @@ Item { // Wrapper
                     property alias source: root.searchingText
                 }
                 onAccepted: {
-                    if (appResults.count > 0) {
+                    if (GlobalStates.overviewOpen && appResults.count > 0) {
                         let firstItem = appResults.itemAtIndex(0);
                         if (firstItem && firstItem.clicked) {
                             firstItem.clicked();
-                        } else if (LauncherSearch.results.length > 0 && LauncherSearch.results[0].execute) {
-                            GlobalStates.overviewOpen = false;
-                            LauncherSearch.results[0].execute();
+                        } else {
+                            const result = LauncherSearch.results[0];
+                            if (result?.ready !== false && result?.execute) {
+                                GlobalStates.overviewOpen = false;
+                                result.execute();
+                            }
                         }
                     }
                 }
@@ -178,9 +181,41 @@ Item { // Wrapper
                         appResults.currentIndex = 1;
                 }
 
+                function refreshResults() {
+                    // The launcher also uses this singleton. Do not create
+                    // result delegates (including clipboard images) offscreen.
+                    if (!GlobalStates.overviewOpen) return;
+                    resultModel.values = (LauncherSearch.results ?? []).slice(0, root.typingResultLimit);
+                    root.focusFirstItem();
+                    if (LauncherSearch.query !== "")
+                        debounceTimer.restart();
+                    else
+                        debounceTimer.stop();
+                }
+
+                function clearClosedResults() {
+                    if (!GlobalStates.overviewOpen)
+                        resultModel.values = [];
+                }
+
                 Component.onCompleted: {
-                    if (LauncherSearch.results && LauncherSearch.results.length > 0) {
-                        resultModel.values = LauncherSearch.results.slice(0, root.typingResultLimit);
+                    if (GlobalStates.overviewOpen)
+                        appResults.refreshResults();
+                }
+
+                Connections {
+                    target: GlobalStates
+                    function onOverviewOpenChanged() {
+                        if (!GlobalStates.overviewOpen) {
+                            debounceTimer.stop();
+                            // Let a selected row finish its activation before
+                            // releasing it from the model.
+                            Qt.callLater(appResults.clearClosedResults);
+                        } else {
+                            // Allow Overview's reset or clipboard/emoji prefill
+                            // to take effect before restoring the result model.
+                            Qt.callLater(appResults.refreshResults);
+                        }
                     }
                 }
 
@@ -196,16 +231,16 @@ Item { // Wrapper
                     id: debounceTimer
                     interval: root.typingDebounceInterval
                     onTriggered: {
-                        resultModel.values = LauncherSearch.results ?? [];
+                        if (GlobalStates.overviewOpen)
+                            resultModel.values = LauncherSearch.results ?? [];
                     }
                 }
 
                 Connections {
                     target: LauncherSearch
+                    enabled: GlobalStates.overviewOpen
                     function onResultsChanged() {
-                        resultModel.values = (LauncherSearch.results ?? []).slice(0, root.typingResultLimit);
-                        root.focusFirstItem();
-                        debounceTimer.restart();
+                        appResults.refreshResults();
                     }
                 }
 
@@ -225,7 +260,7 @@ Item { // Wrapper
 
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_Tab) {
-                            if (LauncherSearch.results.length === 0)
+                            if (LauncherSearch.results.length === 0 || searchItem.modelData?.ready === false)
                                 return;
                             const tabbedText = searchItem.modelData.name;
                             LauncherSearch.query = tabbedText;

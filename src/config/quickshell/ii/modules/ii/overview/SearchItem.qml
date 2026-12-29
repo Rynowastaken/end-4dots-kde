@@ -20,7 +20,6 @@ RippleButton {
     property string itemName: entry?.name ?? ""
     property var iconType: entry?.iconType
     property string iconName: entry?.iconName ?? ""
-    property var itemExecute: entry?.execute
     property var fontType: switch(entry?.fontType) {
         case LauncherSearchResult.FontType.Monospace:
             return "monospace"
@@ -40,7 +39,15 @@ RippleButton {
     property int buttonHorizontalPadding: 10
     property int buttonVerticalPadding: 6
     property bool keyboardDown: false
-    readonly property bool selected: (root.hovered || root.focus)
+    property bool keyboardHighlighted: false
+    property bool showUrlFavicons: true
+    property var activateEntry: function(row) {
+        if (!row || row.ready === false) return;
+        const execute = row.execute;
+        GlobalStates.overviewOpen = false;
+        if (typeof execute === "function") execute();
+    }
+    readonly property bool selected: (root.hovered || root.focus || root.keyboardHighlighted)
 
     implicitHeight: rowLayout.implicitHeight + root.buttonVerticalPadding * 2
     implicitWidth: rowLayout.implicitWidth + root.buttonHorizontalPadding * 2
@@ -103,11 +110,7 @@ RippleButton {
         anchors.rightMargin: root.horizontalMargin
     }
 
-    onClicked: {
-        GlobalStates.overviewOpen = false
-        if (root.itemExecute)
-            root.itemExecute()
-    }
+    onClicked: root.activateEntry(root.entry)
     Keys.onPressed: (event) => {
         if (event.key === Qt.Key_Delete && event.modifiers === Qt.ShiftModifier) {
             const deleteAction = (root.entry?.actions ?? []).find(action => action.name == Translation.tr("Delete"));
@@ -194,8 +197,8 @@ RippleButton {
             }
             RowLayout {
                 Loader { // Checkmark for copied clipboard entry
-                    visible: itemName == Quickshell.clipboardText && root.cliphistRawString
-                    active: itemName == Quickshell.clipboardText && root.cliphistRawString
+                    visible: root.itemName == Quickshell.clipboardText && root.cliphistRawString
+                    active: root.itemName == Quickshell.clipboardText && root.cliphistRawString
                     sourceComponent: Rectangle {
                         implicitWidth: activeText.implicitHeight
                         implicitHeight: activeText.implicitHeight
@@ -211,7 +214,9 @@ RippleButton {
                     }
                 }
                 Repeater { // Favicons for links
-                    model: root.query == root.itemName ? [] : root.urls
+                    // Clipboard text can contain private/intranet URLs. Never fetch
+                    // external icons for clipboard data, even in the overview.
+                    model: !root.showUrlFavicons || root.cliphistRawString || root.query == root.itemName ? [] : root.urls
                     Favicon {
                         required property var modelData
                         size: parent.height

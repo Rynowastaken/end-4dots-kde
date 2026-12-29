@@ -4,6 +4,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.modules.ii.overview as Overview
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -17,9 +18,30 @@ PanelWindow {
     property bool open: false
     property real dockHeight: 85
     property string activeTab: "all"
-    property string searchQuery: ""
+    // Keep the local input private to this screen; only its open menu writes the
+    // shared query. An inactive menu never creates clipboard/result delegates.
+    readonly property string searchQuery: searchInput.text
+    readonly property bool searching: open && searchQuery.trim().length > 0
+    readonly property var results: searching && LauncherSearch.query === searchQuery
+        ? LauncherSearch.results : []
+    property string selectedResultKey: ""
+    readonly property int resultIndex: {
+        const i = selectedResultKey ? results.findIndex(r => r.key === selectedResultKey) : -1;
+        return i >= 0 ? i : (results.length ? 0 : -1);
+    }
+    readonly property string highlightQuery: {
+        const p = Config.options.search.prefix;
+        return StringUtils.cleanOnePrefix(searchQuery, [p.action, p.app, p.clipboard, p.emojis, p.math, p.shellCommand, p.webSearch]);
+    }
+    readonly property bool defaultCommandNeedsSelection: {
+        const row = results[resultIndex];
+        const prefix = Config.options.search.prefix.shellCommand;
+        return row?.resultKind === "command" && selectedResultKey !== row.key
+            && !(prefix && searchQuery.startsWith(prefix));
+    }
     property var recentAppIds: []
     property bool _initialFocusPending: false
+    property bool _hideForRegionSearch: false
     property int selectedIndex: -1 // App highlighted from the keyboard, -1 for none
 
     readonly property var categoryMeta: ({
@@ -62,11 +84,8 @@ PanelWindow {
         const _pinnedLauncher = Config.options?.launcher?.pinnedApps ?? [];
         const _running = TaskbarApps.apps;
         const _recent = menuWindow.recentAppIds;
-        const q = menuWindow.searchQuery.trim();
-
-        if (q.length > 0) {
-            return AppSearch.fuzzyQuery(q).filter(e => Boolean(e && e.name));
-        }
+        if (menuWindow.searching)
+            return [];
 
         if (menuWindow.activeTab === "favorites") {
             const seen = {};
@@ -109,7 +128,7 @@ PanelWindow {
         if (menuWindow.activeTab.startsWith("cat:")) {
             const targetCat = menuWindow.activeTab.slice(4);
             return _all
-                .filter(e => Boolean(e && e.name && Array.isArray(e.categories) && e.categories.includes(targetCat)))
+                .filter(e => Boolean(e && e.name && e.categories?.includes(targetCat)))
                 .slice()
                 .sort((a, b) => String(a.name).localeCompare(String(b.name)));
         }
@@ -128,10 +147,12 @@ PanelWindow {
     }
 
     function show() {
-        menuWindow.searchQuery = "";
-        searchInput.text = "";
+        menuWindow._hideForRegionSearch = false;
+        searchInput.clear();
+        menuWindow.selectedResultKey = "";
         menuWindow.selectedIndex = -1;
         menuWindow.open = true;
+        LauncherSearch.query = "";
     }
 
     function moveSelection(delta) {
@@ -150,7 +171,50 @@ PanelWindow {
     }
 
     function close() {
+        if (!menuWindow.open)
+            return;
+        const clearShared = !GlobalStates.overviewOpen && LauncherSearch.query === menuWindow.searchQuery;
         menuWindow.open = false;
+        if (clearShared)
+            LauncherSearch.query = "";
+        searchInput.clear();
+        menuWindow.selectedResultKey = "";
+    }
+
+    function moveResult(delta) {
+        const count = results.length;
+        if (!count) return;
+        const i = Math.max(0, Math.min(count - 1, resultIndex + delta));
+        selectedResultKey = results[i].key;
+        resultList.positionViewAtIndex(i, ListView.Contain);
+    }
+
+    function runResult(entry, explicitlyChosen) {
+        if (!open || !searching || !entry || entry.ready === false || typeof entry.execute !== "function")
+            return;
+        // Typing an unmatched app name must not silently turn Return into an
+        // arbitrary shell command. Click/select the command row, or use its prefix.
+        const prefix = Config.options.search.prefix.shellCommand;
+        if (entry.resultKind === "command" && !explicitlyChosen && !(prefix && searchQuery.startsWith(prefix)))
+            return;
+        const execute = entry.execute;
+        if (entry.id) recordRecent(entry.id);
+        close();
+        execute();
+    }
+
+    function acceptSelection() {
+        if (searching) {
+            const entry = results[resultIndex];
+            runResult(entry, !!entry && selectedResultKey === entry.key);
+        } else {
+            launchSelected();
+        }
+    }
+
+    function clearSearch() {
+        searchInput.clear();
+        searchInput.forceActiveFocus();
     }
 
     function recordRecent(appId) {
@@ -199,7 +263,7 @@ PanelWindow {
         return "";
     }
 
-    visible: menuWindow.open || menuCard.opacity > 0.01
+    visible: menuWindow.open || (!menuWindow._hideForRegionSearch && menuCard.opacity > 0.01)
     color: "transparent"
 
     BackgroundEffect.blurRegion: Region {
@@ -287,10 +351,9 @@ PanelWindow {
         }
 
         Keys.onPressed: event => {
-            if (event.key === Qt.Key_Escape) {
+            if (event.key === Qt.Key_Escape && !searchInput.inputMethodComposing) {
                 if (menuWindow.searchQuery.length > 0) {
-                    searchInput.text = "";
-                    menuWindow.searchQuery = "";
+                    menuWindow.clearSearch();
                 } else {
                     menuWindow.close();
                 }
@@ -305,6 +368,7 @@ PanelWindow {
 
         Rectangle {
             id: menuCard
+            objectName: "menuCard"
             width: Math.min(800, Math.max(460, rootContainer.width - 48))
             height: Math.min(590, Math.max(360, rootContainer.height - menuWindow.dockHeight - 96))
             anchors {
@@ -358,13 +422,22 @@ PanelWindow {
                 anchors.margins: 16
                 spacing: 14
 
-                // Search field and overview button
+                // Search field and search/overview buttons. Do not let the
+                // nested search tools stretch the header into the grid.
                 RowLayout {
+                    id: launcherHeader
+                    objectName: "launcherHeader"
                     Layout.fillWidth: true
+                    Layout.fillHeight: false
+                    Layout.minimumHeight: 48
+                    Layout.preferredHeight: 48
+                    Layout.maximumHeight: 48
                     spacing: 8
 
                     Rectangle {
                         Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.minimumWidth: 100
                         implicitHeight: 48
                         radius: Appearance.rounding.full
                         color: Appearance.colors.colLayer1
@@ -383,7 +456,10 @@ PanelWindow {
 
                             TextInput {
                                 id: searchInput
+                                objectName: "launcherSearchField"
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredWidth: 200
                                 Layout.alignment: Qt.AlignVCenter
                                 color: Appearance.colors.colOnLayer0
                                 selectionColor: Appearance.colors.colPrimaryContainer
@@ -393,40 +469,64 @@ PanelWindow {
                                 clip: true
 
                                 onTextChanged: {
-                                    menuWindow.searchQuery = text;
-                                    menuWindow.selectedIndex = text.trim().length > 0 ? 0 : -1;
-                                    appGrid.contentY = 0;
+                                    if (menuWindow.open && !GlobalStates.overviewOpen) {
+                                        menuWindow.selectedResultKey = "";
+                                        LauncherSearch.query = text.trim().length > 0 ? text : "";
+                                        resultList.positionViewAtBeginning();
+                                    }
+                                    menuWindow.selectedIndex = -1;
                                 }
 
                                 Keys.onPressed: event => {
-                                    const typing = text.length > 0;
+                                    if (inputMethodComposing) {
+                                        event.accepted = false;
+                                        return;
+                                    }
+                                    const typing = menuWindow.searching;
+                                    if (typing) {
+                                        const row = menuWindow.results[menuWindow.resultIndex];
+                                        if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
+                                            menuWindow.moveResult(event.key === Qt.Key_Down ? 1 : -1);
+                                        } else if (event.key === Qt.Key_Tab && event.modifiers === Qt.NoModifier && row && row.ready !== false) {
+                                            text = row.name;
+                                            cursorPosition = text.length;
+                                        } else if (event.key === Qt.Key_Delete && event.modifiers === Qt.ShiftModifier && row?.resultKind === "clipboard") {
+                                            const action = row.actions.find(a => a.name === Translation.tr("Delete"));
+                                            if (action) action.execute();
+                                        } else {
+                                            event.accepted = false;
+                                            return;
+                                        }
+                                        event.accepted = true;
+                                        return;
+                                    }
                                     if (event.key === Qt.Key_Down)
                                         menuWindow.moveSelection(appGrid.columns);
                                     else if (event.key === Qt.Key_Up)
                                         menuWindow.moveSelection(-appGrid.columns);
-                                    else if (event.key === Qt.Key_Right && (!typing || cursorPosition === text.length))
+                                    else if (event.key === Qt.Key_Right && !text.length)
                                         menuWindow.moveSelection(1);
-                                    else if (event.key === Qt.Key_Left && !typing)
+                                    else if (event.key === Qt.Key_Left && !text.length)
                                         menuWindow.moveSelection(-1);
                                     else
                                         return;
                                     event.accepted = true;
                                 }
-                                Keys.onReturnPressed: menuWindow.launchSelected()
-                                Keys.onEnterPressed: menuWindow.launchSelected()
-                                Keys.onEscapePressed: {
-                                    if (text.length > 0) {
-                                        text = "";
-                                        menuWindow.searchQuery = "";
-                                    } else {
-                                        menuWindow.close();
+                                onAccepted: menuWindow.acceptSelection()
+                                Keys.onEscapePressed: event => {
+                                    if (inputMethodComposing) {
+                                        event.accepted = false;
+                                        return;
                                     }
+                                    if (text.length > 0) menuWindow.clearSearch();
+                                    else menuWindow.close();
+                                    event.accepted = true;
                                 }
 
                                 StyledText {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    visible: searchInput.text.length === 0
-                                    text: "Search apps"
+                                    visible: searchInput.text.length === 0 && searchInput.preeditText.length === 0
+                                    text: Translation.tr("Search, calculate or run")
                                     font.pixelSize: Appearance.font.pixelSize.normal
                                     color: Appearance.colors.colSubtext
                                 }
@@ -438,11 +538,7 @@ PanelWindow {
                                 implicitHeight: 32
                                 buttonRadius: Appearance.rounding.full
                                 colBackground: "transparent"
-                                onClicked: {
-                                    searchInput.text = "";
-                                    menuWindow.searchQuery = "";
-                                    searchInput.forceActiveFocus();
-                                }
+                                onClicked: menuWindow.clearSearch()
                                 contentItem: MaterialSymbol {
                                     anchors.fill: parent
                                     horizontalAlignment: Text.AlignHCenter
@@ -455,9 +551,19 @@ PanelWindow {
                         }
                     }
 
+                    Overview.SearchTools {
+                        onRegionSearchRequested: {
+                            // Exclude the fading card from the region screenshot.
+                            menuWindow._hideForRegionSearch = true;
+                            menuWindow.close();
+                        }
+                    }
+
                     RippleButton {
                         implicitWidth: 48
                         implicitHeight: 48
+                        Layout.fillWidth: false
+                        Layout.fillHeight: false
                         buttonRadius: Appearance.rounding.full
                         colBackground: Appearance.colors.colLayer1
                         colBackgroundHover: Appearance.colors.colLayer1Hover
@@ -487,6 +593,9 @@ PanelWindow {
                     // Categories
                     ListView {
                         id: categoryList
+                        // Rich result rows use the full card width; clearing the
+                        // query restores the previous category and its app grid.
+                        visible: !menuWindow.searching
                         Layout.preferredWidth: 144
                         Layout.fillHeight: true
                         clip: true
@@ -513,11 +622,9 @@ PanelWindow {
 
                             onClicked: {
                                 menuWindow.activeTab = modelData.id;
-                                searchInput.text = "";
-                                menuWindow.searchQuery = "";
+                                menuWindow.clearSearch();
                                 menuWindow.selectedIndex = -1;
                                 appGrid.contentY = 0;
-                                searchInput.forceActiveFocus();
                             }
 
                             contentItem: RowLayout {
@@ -571,20 +678,51 @@ PanelWindow {
                                 color: Appearance.colors.colOnLayer0
                             }
                             StyledText {
-                                text: menuWindow.filteredApps.length
+                                text: menuWindow.searching ? menuWindow.results.length : menuWindow.filteredApps.length
                                 font.pixelSize: Appearance.font.pixelSize.smallie
                                 color: Appearance.colors.colSubtext
                             }
                             Item { Layout.fillWidth: true }
                             StyledText {
-                                text: "Right-click to pin"
+                                visible: !menuWindow.searching || menuWindow.defaultCommandNeedsSelection
+                                text: menuWindow.searching ? Translation.tr("Select a command to run it") : "Right-click to pin"
                                 font.pixelSize: Appearance.font.pixelSize.smaller
                                 color: Appearance.colors.colSubtext
                             }
                         }
 
+                        // The overview owns search ranking/providers. Use its same delegate
+                        // so previews, privacy blur, verbs and secondary actions stay in sync.
+                        ListView {
+                            id: resultList
+                            objectName: "launcherResults"
+                            visible: menuWindow.searching
+                            anchors.fill: appGrid
+                            clip: true
+                            spacing: 2
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: menuWindow.results
+                            currentIndex: menuWindow.resultIndex
+                            ScrollBar.vertical: StyledScrollBar {}
+                            delegate: Overview.SearchItem {
+                                required property var modelData
+                                required property int index
+                                width: ListView.view.width
+                                entry: modelData
+                                query: menuWindow.highlightQuery
+                                keyboardHighlighted: index === menuWindow.resultIndex
+                                showUrlFavicons: false
+                                activateEntry: row => menuWindow.runResult(row, true)
+                                altAction: () => {
+                                    if (modelData.id) TaskbarApps.togglePin(modelData.id);
+                                }
+                            }
+                        }
+
                         GridView {
                             id: appGrid
+                            objectName: "launcherAppGrid"
+                            visible: !menuWindow.searching
                             anchors {
                                 top: gridHeader.bottom
                                 left: parent.left
@@ -744,7 +882,7 @@ PanelWindow {
                         // Empty state
                         ColumnLayout {
                             anchors.centerIn: parent
-                            visible: menuWindow.filteredApps.length === 0
+                            visible: menuWindow.searching ? menuWindow.results.length === 0 : menuWindow.filteredApps.length === 0
                             spacing: 8
 
                             MaterialSymbol {
@@ -757,7 +895,7 @@ PanelWindow {
                                 Layout.alignment: Qt.AlignHCenter
                                 text: {
                                     if (menuWindow.searchQuery.trim().length > 0)
-                                        return "No matching apps";
+                                        return Translation.tr("No results");
                                     if (menuWindow.activeTab === "favorites")
                                         return "No favorites yet. Right-click any app to pin it.";
                                     if (menuWindow.activeTab === "recent")

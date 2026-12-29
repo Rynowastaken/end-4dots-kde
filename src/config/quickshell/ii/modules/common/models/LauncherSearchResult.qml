@@ -7,6 +7,9 @@ QtObject {
 
     // General stuff
     property string key: `${type}:${id || rawValue || name}`
+    // Stable provider identifier; unlike the user-facing type it is never translated.
+    property string resultKind: ""
+    property bool ready: true  // False while an asynchronous provider has no value to activate.
     property string type: ""
     property var fontType: LauncherSearchResult.FontType.Normal
     property string name: ""
